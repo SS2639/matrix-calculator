@@ -211,11 +211,12 @@ function renderResultItem(tokens, item, matricesContainer, options = {}) {
 
     case "error":
       resultGroup.classList.add("error");
-      body.appendChild(
-        createTextDiv(
-          `${exprStr} → ${formatErrorMessageWithMatrixName(item.message, item.matrixId, resolveMatrixNameById)}${item.code ? ` [${item.code}]` : ""}`
-        )
-      );
+      appendEquation(body, tokens, {
+        suffix: "→",
+        rightLatex: null,
+        rightFallback: `${formatErrorMessageWithMatrixName(item.message, item.matrixId, resolveMatrixNameById)}${item.code ? ` [${item.code}]` : ""}`,
+        symbolNames: options.symbolNames,
+      });
       break;
 
     case "eig":
