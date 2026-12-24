@@ -63,8 +63,22 @@ _SCALAR_MATH = {
     "i": I,
 }
 
+_SCALAR_FUNC_NAMES = frozenset({
+    "sqrt", "exp", "log", "abs", "sin", "cos", "tan", "asin", "acos", "atan",
+    "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
+})
 
-_VECTOR_BINOPS = {"·": "dot", "×": "cross"}
+
+def _unwrap_1x1(fn):
+    """引数が 1x1 行列なら中の数にかけて、スカラーとして返す。"""
+    def wrapper(arg, *rest, **kw):
+        if isinstance(arg, MatrixBase) and arg.shape == (1, 1):
+            arg = arg[0, 0]
+        return fn(arg, *rest, **kw)
+    return wrapper
+
+
+_VECTOR_BINOPS ={"·": "dot", "×": "cross"}
 _INFIX_PREC = {
     "+": (1, "L"),
     "-": (1, "L"),
@@ -553,7 +567,10 @@ class MatrixCalculator:
                 lambda M: M.singular_value_decomposition(),
                 ("U", "S", "V"),
             ),
-            **_SCALAR_MATH,
+            **{
+                name: (_unwrap_1x1(fn) if name in _SCALAR_FUNC_NAMES else fn)
+                for name, fn in _SCALAR_MATH.items()
+            },
         }
         env.update(self._symbol_objects)
         return env
