@@ -9,7 +9,7 @@ const NUMERIC_NAME_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
 const RESERVED_SYMBOL_NAMES = new Set([
   "Matrix", "rref", "det", "inv", "t", "H", "tr", "eig", "QR", "jord",
-  "norm", "LU", "SVD", "rank",
+  "norm", "LU", "SVD", "rank", "solve",
   "sqrt", "exp", "log", "abs",
   "sin", "cos", "tan", "asin", "acos", "atan",
   "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",

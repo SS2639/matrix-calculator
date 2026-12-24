@@ -194,6 +194,21 @@ function renderResultItem(tokens, item, matricesContainer, options = {}) {
       body.appendChild(createMatrixBlock(item.values, "Result", matricesContainer, item.latex, tokenManager));
       break;
 
+    case "solve":
+      appendEquation(body, tokens, { suffix: "=", symbolNames: options.symbolNames });
+      if (item.status === "unique") {
+        appendLabeledMatrix(body, "x", item.x, "x", matricesContainer, item.xLatex, tokenManager);
+      } else if (item.status === "infinite") {
+        body.appendChild(createTextDiv(`解は無数にあります（自由変数 ${item.freeCount} 個）`));
+        appendLabeledMatrix(body, "x₀", item.particular, "x0", matricesContainer, item.particularLatex, tokenManager);
+        (item.basis || []).forEach((vec, i) => {
+          appendLabeledMatrix(body, `v${i + 1}`, vec, `v${i + 1}`, matricesContainer, (item.basisLatex || [])[i], tokenManager);
+        });
+      } else {
+        body.appendChild(createTextDiv("解はありません"));
+      }
+      break;
+
     case "error":
       resultGroup.classList.add("error");
       body.appendChild(

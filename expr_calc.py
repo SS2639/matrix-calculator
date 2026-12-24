@@ -30,7 +30,7 @@ _SYMBOL_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,31}$")
 _NUMERIC_NAME_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
 _RESERVED_SYMBOL_NAMES = frozenset({
     "Matrix", "rref", "det", "inv", "t", "H", "tr", "eig", "QR", "jord",
-    "norm", "LU", "SVD", "rank",
+    "norm", "LU", "SVD", "rank", "solve",
     "sqrt", "exp", "log", "abs",
     "sin", "cos", "tan", "asin", "acos", "atan",
     "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
@@ -107,6 +107,23 @@ def _factor_dict(decompose, keys):
         return {key: parts[index] for index, key in enumerate(keys)}
 
     return apply
+
+
+def _solve_augmented(aug):
+    """拡大係数行列 [A | b] から連立一次方程式 A x = b を解く。"""
+    if not isinstance(aug, MatrixBase) or aug.cols < 2:
+        raise CalcInputError("拡大係数行列（2列以上）を入力してください", code="SOLVE_SHAPE")
+    n = aug.cols - 1
+    reduced, pivots = aug.rref()
+    if n in pivots:
+        return {"__solve__": "none"}
+    particular = Matrix.zeros(n, 1)
+    for row, col in enumerate(pivots):
+        particular[col, 0] = reduced[row, n]
+    if len(pivots) == n:
+        return {"__solve__": "unique", "x": particular}
+    basis = aug[:, :n].nullspace()
+    return {"__solve__": "infinite", "particular": particular, "basis": basis}
 
 
 # 式に混入しがちな全角演算子・記号を半角に統一（ast.parse 用）
@@ -456,6 +473,7 @@ class MatrixCalculator:
             "rref": lambda M: M.rref()[0],
             "det": lambda M: M.det(),
             "rank": lambda M: Integer(M.rank()),
+            "solve": _solve_augmented,
             "inv": lambda M: M.inv(),
             "t": lambda M: M.T,
             "H": lambda M: M.H,
@@ -699,6 +717,25 @@ class MatrixCalculator:
             return any(self._contains_non_finite(v) for v in value)
         return self._is_non_finite_atom(value)
 
+    def _solve_payload(self, elem):
+        status = elem["__solve__"]
+        if status == "unique":
+            x_values, x_latex = self._matrix_parts(elem["x"])
+            return {"type": "solve", "status": "unique", "x": x_values, "xLatex": x_latex}
+        if status == "none":
+            return {"type": "solve", "status": "none"}
+        p_values, p_latex = self._matrix_parts(elem["particular"])
+        basis = [self._matrix_parts(v) for v in elem["basis"]]
+        return {
+            "type": "solve",
+            "status": "infinite",
+            "particular": p_values,
+            "particularLatex": p_latex,
+            "basis": [b[0] for b in basis],
+            "basisLatex": [b[1] for b in basis],
+            "freeCount": len(basis),
+        }
+
     # 結果を typeごとに整理
     def _process_result(self, elem):
         if self._contains_non_finite(elem):
@@ -757,6 +794,9 @@ class MatrixCalculator:
                     ("S", elem["S"]),
                     ("V", elem["V"]),
                 ))
+
+            elif "__solve__" in elem:
+                return self._solve_payload(elem)
 
             else:
                 return {"type": "info", **elem}

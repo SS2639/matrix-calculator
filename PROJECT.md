@@ -10,7 +10,7 @@
 
 予約されるのは、評価環境の関数・定数、Python のキーワード、`__` で始まる名前です。
 
-`Matrix` `rref` `det` `rank` `inv` `t` `H` `tr` `eig` `QR` `jord` `norm` `LU` `SVD` `sqrt` `exp` `log` `abs` `sin` `cos` `tan` `asin` `acos` `atan` `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` `pi` `E` `i` `Integer` `Float` `Rational`
+`Matrix` `rref` `det` `rank` `inv` `t` `H` `tr` `eig` `QR` `jord` `norm` `LU` `SVD` `solve` `sqrt` `exp` `log` `abs` `sin` `cos` `tan` `asin` `acos` `atan` `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` `pi` `E` `i` `Integer` `Float` `Rational`
 
 欄の下に出す文言:
 
@@ -58,6 +58,8 @@
 「追加」がワークスペースへコピーするのは、描画前の `values` です。`latex` や DOM の文字は読みません。セルの文字数は、手入力も結果から追加したグループも 64 です。結果は LaTeX で描きます。
 
 スカラー結果と固有値の並びには「追加」を付けません。
+
+`solve(M)` は拡大係数行列 [A | b]（最後の列が右辺）を受け取り、`{type: "solve", status}` を返します。`status` は `unique`（`x` と `xLatex`）、`infinite`（`particular` と `particularLatex`、同次解の基底 `basis` と `basisLatex`、自由変数の数 `freeCount`）、`none` の 3 つです。列が 2 未満なら `SOLVE_SHAPE` のエラーです。
 
 ## 式バー
 
