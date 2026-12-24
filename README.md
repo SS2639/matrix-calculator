@@ -1,6 +1,6 @@
 # matrixCalculater
 
-行列計算を行う Flask アプリです。
+行列計算を行う Flask アプリです。独立変数・結果表示の契約は [PROJECT.md](PROJECT.md) にあります。
 
 ## セットアップ
 
@@ -54,8 +54,10 @@ python -m unittest discover -s tests -q
 - `MATRIX_CALC_MAX_TOKENS`: 式トークン上限（既定 `256`）。
 - `MATRIX_CALC_MAX_TOKEN_CONTENT_CHARS`: トークン文字列長上限（既定 `128`）。
 - `MATRIX_CALC_MAX_MATRIX_COUNT`: 行列数上限（既定 `32`）。
-- `MATRIX_CALC_MAX_MATRIX_DIM`: 行列の行数/列数上限（既定 `20`）。
+- `MATRIX_CALC_MAX_MATRIX_DIM`: 行列の行数/列数上限（既定 `8`）。
 - `MATRIX_CALC_MAX_MATRIX_CELL_CHARS`: 行列セル文字列長上限（既定 `64`）。
+- `MATRIX_CALC_MAX_SYMBOL_COUNT`: 1 リクエストで宣言できる独立変数の数（既定 `32`）。
+- `MATRIX_CALC_MAX_SYMBOL_NAME_CHARS`: 独立変数名の長さ上限（既定 `32`）。
 - `MATRIX_CALC_RUNTIME_DIR`: ランタイムデータ保存先（既定 `.runtime`）。
 - `FLASK_DEBUG`: 本番では必ず `0` に設定。
 

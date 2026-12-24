@@ -1,16 +1,24 @@
 <h3>＜行列電卓の概要＞</h3>
 <p>このアプリは、行列とスカラーを組み合わせた式を入力して計算できる電卓です。</p>
-<p>四則演算、行列の基本操作、分解系の演算に対応しています。</p>
-<p>基本の流れは、<strong>行列を追加</strong> → <strong>式を作成</strong> → <strong>= で計算</strong> です。</p>
+<p>四則演算、初等関数、双曲線関数、行列操作、ベクトル演算に対応しています。</p>
+<p>基本の流れは、<strong>行列・ベクトル追加</strong> → <strong>式を作成</strong> → <strong>= で計算</strong> です。</p>
 
 <h3>＜演算子パネル＞</h3>
 <ul>
   <li><code>四則演算と累乗</code>：キーボード入力対応</li>
-  <li><code>val</code>：スカラーを入力できる。キーボード入力対応</li>
+  <li><code>初等関数</code>：<code>sqrt</code> <code>exp</code> <code>log</code> <code>abs</code>、<code>sin</code> <code>cos</code> <code>tan</code>、<code>asin</code> <code>acos</code> <code>atan</code>。式バーのトークンなので、<code>sqrt(det(A))</code> のように行列の結果へかけられる</li>
+  <li><code>双曲線関数</code>：<code>sinh</code> <code>cosh</code> <code>tanh</code>、<code>asinh</code> <code>acosh</code> <code>atanh</code></li>
+  <li><code>val</code>：セルと同じスカラー式を入力できる。<code>v</code> キーでも開く。開いているあいだのキーボードは式の文字になる</li>
   <li><code>()</code>：上2つ以外は全て括弧で閉じる必要がある。キーボード入力対応</li>
   <li><code>det</code>：行列式</li>
   <li><code>tr</code>：トレース（対角成分の和）</li>
-  <li><code>norm</code>：ノルム（各要素の二乗和の平方根）</li>
+  <li><code>norm</code>：ノルム（各要素の二乗和の平方根）。行列操作とベクトル演算の両方にある</li>
+  <li><code>·</code>：内積。同じ長さの列ベクトル。優先順位は <code>*</code> と同じで、左から結合する</li>
+  <li><code>×</code>：外積。長さ 3 の列ベクトル。式バーでは外積、セルに書くと乗算</li>
+  <li><code>grad</code>：勾配。スカラー式から長さ 3 の列になる。座標は独立変数 <code>x</code> <code>y</code> <code>z</code></li>
+  <li><code>div</code>：発散。長さ 3 の列ベクトルからスカラーになる</li>
+  <li><code>rot</code>：回転。長さ 3 の列ベクトルから長さ 3 の列になる</li>
+  <li><code>laplacian</code>：ラプラシアン。スカラー式からスカラーになる</li>
   <li><code>T</code>：転置</li>
   <li><code>H</code>：エルミート転置（共役転置）</li>
   <li><code>inv</code>：逆行列</li>
@@ -23,7 +31,11 @@
   <li><code>=</code>：計算実行。キーボード入力対応（Enterは未対応）</li>
 </ul>
 
+<h3>＜独立変数＞</h3>
+<p>独立変数欄に名前を書きます。区切りは改行、空白、カンマで、欄の文字のまま残ります。最初は <code>x, y, z</code> が入っています。式へ入れるには <code>val</code> を開いて名前を打ちます。</p>
+<p><code>sqrt</code> <code>exp</code> <code>log</code> <code>abs</code> <code>sin</code> <code>cos</code> <code>tan</code> <code>asin</code> <code>acos</code> <code>atan</code> <code>sinh</code> <code>cosh</code> <code>tanh</code> <code>asinh</code> <code>acosh</code> <code>atanh</code> <code>pi</code> <code>E</code> <code>i</code> は独立変数名にできません。</p>
+
 <h3>＜行列入力＞</h3>
-<p><strong>入力可能な文字</strong>：数字、小数点、演算子(分数対応)、括弧、 a, b, c, x, y, z, n</p>
-<p>i, pi, sqrt, exp</p>
+<p>列数が 1 の行列がベクトルです。<code>1×n</code> の行はベクトルではありません。</p>
+<p>セルと <code>val</code> で使えるのは、宣言した独立変数、数値、演算子、括弧、虚数単位 <code>i</code>、および初等関数・双曲線関数の名前と <code>pi</code> <code>E</code> です。</p>
 

@@ -1,5 +1,5 @@
 from flask import Flask, render_template, request, jsonify
-from expr_calc import MatrixCalculator
+from expr_calc import CalcInputError, MatrixCalculator, parse_declared_symbol_names
 from calc_log_store import mask_expression, append_calc_log_entry, init_calc_log_storage
 from concurrent.futures import ProcessPoolExecutor, TimeoutError as FutureTimeoutError, CancelledError
 from threading import BoundedSemaphore, Lock
@@ -18,8 +18,10 @@ MAX_CONTENT_LENGTH = max(1024, int(os.getenv("MATRIX_CALC_MAX_CONTENT_LENGTH_BYT
 MAX_TOKENS = max(1, int(os.getenv("MATRIX_CALC_MAX_TOKENS", "256")))
 MAX_TOKEN_CONTENT_CHARS = max(1, int(os.getenv("MATRIX_CALC_MAX_TOKEN_CONTENT_CHARS", "128")))
 MAX_MATRIX_COUNT = max(1, int(os.getenv("MATRIX_CALC_MAX_MATRIX_COUNT", "32")))
-MAX_MATRIX_DIM = max(1, int(os.getenv("MATRIX_CALC_MAX_MATRIX_DIM", "20")))
+MAX_MATRIX_DIM = max(1, int(os.getenv("MATRIX_CALC_MAX_MATRIX_DIM", "8")))
 MAX_MATRIX_CELL_CHARS = max(1, int(os.getenv("MATRIX_CALC_MAX_MATRIX_CELL_CHARS", "64")))
+MAX_SYMBOL_COUNT = max(1, int(os.getenv("MATRIX_CALC_MAX_SYMBOL_COUNT", "32")))
+MAX_SYMBOL_NAME_CHARS = max(1, int(os.getenv("MATRIX_CALC_MAX_SYMBOL_NAME_CHARS", "32")))
 PROCESS_TIMEOUT_S = float(os.getenv("MATRIX_CALC_PROCESS_TIMEOUT_S", "60"))
 MAX_CONCURRENT_CALCS = max(1, int(os.getenv("MATRIX_CALC_MAX_CONCURRENT_CALCS", "2")))
 RATE_LIMIT_WINDOW_S = max(1, int(os.getenv("MATRIX_CALC_RATE_LIMIT_WINDOW_S", "60")))
@@ -168,7 +170,14 @@ def _validate_input_limits(tokens, matrices):
         content = token.get("content")
         if content is None:
             continue
-        if len(str(content)) > MAX_TOKEN_CONTENT_CHARS:
+        text = str(content)
+        if token.get("type") == "scalar" and len(text) > MAX_MATRIX_CELL_CHARS:
+            return error_response(
+                f"{index}番目のトークン文字列が長すぎます（最大 {MAX_MATRIX_CELL_CHARS} 文字）",
+                "TOKEN_CONTENT_TOO_LONG",
+                422,
+            )
+        if len(text) > MAX_TOKEN_CONTENT_CHARS:
             return error_response(
                 f"{index}番目のトークン文字列が長すぎます（最大 {MAX_TOKEN_CONTENT_CHARS} 文字）",
                 "TOKEN_CONTENT_TOO_LONG",
@@ -247,8 +256,10 @@ def apply_runtime_mode_settings(debug):
     app.jinja_env.auto_reload = bool(debug)
 
 
-def calc_worker(tokens, matrices):
-    calc = MatrixCalculator(tokens, matrices)
+def calc_worker(tokens, matrices, declared_names=()):
+    if declared_names is None:
+        declared_names = ()
+    calc = MatrixCalculator(tokens, matrices, declared_names)
     return calc.evaluate()
 
 
@@ -335,32 +346,9 @@ def _is_rate_limited(client_key):
         return False, 0
 
 
-def _is_mobile_user_agent(user_agent):
-    ua = str(user_agent or "").lower()
-    mobile_markers = (
-        "android",
-        "iphone",
-        "ipad",
-        "ipod",
-        "mobile",
-        "windows phone",
-    )
-    return any(marker in ua for marker in mobile_markers)
-
-
 @app.route('/')
 def home():
-    query_ui = str(request.args.get("ui", "")).strip().lower()
-    query_forced = query_ui in {"desktop", "mobile"}
-    if query_forced:
-        ui_mode = query_ui
-    else:
-        user_agent = request.headers.get("User-Agent", "")
-        ui_mode = "mobile" if _is_mobile_user_agent(user_agent) else "desktop"
-    return render_template(
-        f"ui/{ui_mode}/index.html",
-        ui_mode=ui_mode,
-    )
+    return render_template("index.html")
 
 
 @app.after_request
@@ -534,9 +522,22 @@ def parse_tokens():
             )
             return finalize_response(payload, status)
 
+    # キーが無いときも空の記号表として扱う。
+    symbol_table = data["symbols"] if "symbols" in data else {}
+    try:
+        declared_names = parse_declared_symbol_names(
+            symbol_table,
+            max_count=MAX_SYMBOL_COUNT,
+            max_name_chars=MAX_SYMBOL_NAME_CHARS,
+        )
+    except CalcInputError as e:
+        status = 422 if e.code == "SYMBOL_LIMIT_EXCEEDED" else 400
+        payload, status = error_response(str(e), e.code, status)
+        return finalize_response(payload, status)
+
     # 未検証の X-Forwarded-For は信頼せず、WSGI 層が確定した remote_addr を利用する。
-    client_key = _client_scope_key()[0]
-    limited, retry_after = _is_rate_limited(client_key)
+    remote_addr = _client_scope_key()[0]
+    limited, retry_after = _is_rate_limited(remote_addr)
     if limited:
         payload, status = error_response(
             "リクエストが多すぎます。しばらく待ってから再試行してください",
@@ -554,6 +555,14 @@ def parse_tokens():
         )
         return finalize_response(payload, status)
 
+    def aborted_response():
+        payload, status = error_response(
+            "計算を停止しました",
+            "REQUEST_ABORTED",
+            499,
+        )
+        return finalize_response(payload, status)
+
     validation_finished_at = time.perf_counter()
     future = None
     try:
@@ -561,10 +570,10 @@ def parse_tokens():
         client_key = _client_scope_key()
         if _is_lightweight_request(tokens, matrices):
             run_mode = "inline"
-            result = calc_worker(tokens, matrices)
+            result = calc_worker(tokens, matrices, declared_names)
         else:
             run_mode = "executor"
-            future = _get_calc_executor().submit(calc_worker, tokens, matrices)
+            future = _get_calc_executor().submit(calc_worker, tokens, matrices, declared_names)
             with ACTIVE_CALCS_LOCK:
                 ACTIVE_CALCS[request_id] = future
                 if client_request_id:
@@ -572,12 +581,7 @@ def parse_tokens():
             try:
                 result = future.result(timeout=PROCESS_TIMEOUT_S)
             except CancelledError:
-                payload, status = error_response(
-                    "計算を停止しました",
-                    "REQUEST_ABORTED",
-                    499
-                )
-                return finalize_response(payload, status)
+                return aborted_response()
             except FutureTimeoutError:
                 future.cancel()
                 _reset_calc_executor()
@@ -589,12 +593,7 @@ def parse_tokens():
                 return finalize_response(payload, status)
             except Exception:
                 if _is_cancel_requested(client_key, client_request_id):
-                    payload, status = error_response(
-                        "計算を停止しました",
-                        "REQUEST_ABORTED",
-                        499
-                    )
-                    return finalize_response(payload, status)
+                    return aborted_response()
                 payload, status = error_response(
                     "計算結果を取得できませんでした",
                     "RESULT_UNAVAILABLE",
@@ -602,12 +601,7 @@ def parse_tokens():
                 )
                 return finalize_response(payload, status)
             if _is_cancel_requested(client_key, client_request_id):
-                payload, status = error_response(
-                    "計算を停止しました",
-                    "REQUEST_ABORTED",
-                    499
-                )
-                return finalize_response(payload, status)
+                return aborted_response()
         execution_finished_at = time.perf_counter()
 
         if isinstance(result, dict) and result.get("type") == "error":

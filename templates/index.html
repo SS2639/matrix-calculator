@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>行列電卓</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/katex/katex.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+  <header class="page-header">
+    <h1>行列電卓</h1>
+    <button type="button" class="help-btn" aria-label="ヘルプ" title="ヘルプ">?</button>
+  </header>
+
+  <div class="help-overlay" id="helpOverlay" aria-hidden="true">
+    <div class="help-panel">
+      <button type="button" class="help-close icon-btn delete-btn" aria-label="ヘルプを閉じる">&times;</button>
+      <div class="help-content"></div>
+    </div>
+  </div>
+
+  <div class="calculator-panel">
+    <div class="top-bar">
+      <div
+        class="expression-bar"
+        tabindex="0"
+        role="textbox"
+        aria-label="数式"
+        aria-multiline="false"
+      ></div>
+      <div class="expression-actions">
+        <button type="button" class="backspace-btn" aria-label="1つ削除">⌫</button>
+        <button type="button" class="clear-btn" aria-label="式をクリア">C</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="workspace-grid">
+    <div class="left-pane">
+    <div class="operator-pad">
+      <div class="operator-pad-tabs" role="tablist" aria-label="演算子カテゴリ">
+        <button type="button" class="op-tab-btn is-active" role="tab" aria-selected="true" data-tab="arithmetic">四則演算</button>
+        <button type="button" class="op-tab-btn" role="tab" aria-selected="false" data-tab="elementary">初等関数</button>
+        <button type="button" class="op-tab-btn" role="tab" aria-selected="false" data-tab="hyperbolic">双曲線関数</button>
+        <button type="button" class="op-tab-btn" role="tab" aria-selected="false" data-tab="matrix">行列操作</button>
+        <button type="button" class="op-tab-btn" role="tab" aria-selected="false" data-tab="vector">ベクトル演算</button>
+      </div>
+      <div class="operator-tab-panels">
+        <div class="operator-tab-panel is-active" data-panel="arithmetic" role="tabpanel">
+          <div class="op-row">
+            <button type="button" class="op-btn binary-op" data-op="+">+</button>
+            <button type="button" class="op-btn binary-op" data-op="-">-</button>
+            <button type="button" class="op-btn binary-op" data-op="*">*</button>
+            <button type="button" class="op-btn binary-op" data-op="/">/</button>
+            <button type="button" class="op-btn binary-op" data-op="**">**</button>
+          </div>
+          <div class="op-row">
+            <button type="button" class="op-btn scalar-op-btn" data-op="val">val</button>
+            <button type="button" class="op-btn paren" data-op="(">(</button>
+            <button type="button" class="op-btn paren" data-op=")">)</button>
+            <button type="button" class="calc-btn">=</button>
+          </div>
+        </div>
+        <div class="operator-tab-panel" data-panel="elementary" role="tabpanel">
+          <div class="op-row">
+            <button type="button" class="op-btn operation-func" data-op="sqrt">sqrt</button>
+            <button type="button" class="op-btn operation-func" data-op="exp">exp</button>
+            <button type="button" class="op-btn operation-func" data-op="log">log</button>
+            <button type="button" class="op-btn operation-func" data-op="abs">abs</button>
+          </div>
+          <div class="op-row">
+            <button type="button" class="op-btn operation-func" data-op="sin">sin</button>
+            <button type="button" class="op-btn operation-func" data-op="cos">cos</button>
+            <button type="button" class="op-btn operation-func" data-op="tan">tan</button>
+          </div>
+          <div class="op-row">
+            <button type="button" class="op-btn operation-func" data-op="asin">asin</button>
+            <button type="button" class="op-btn operation-func" data-op="acos">acos</button>
+            <button type="button" class="op-btn operation-func" data-op="atan">atan</button>
+          </div>
+        </div>
+        <div class="operator-tab-panel" data-panel="hyperbolic" role="tabpanel">
+          <div class="op-row">
+            <button type="button" class="op-btn operation-func" data-op="sinh">sinh</button>
+            <button type="button" class="op-btn operation-func" data-op="cosh">cosh</button>
+            <button type="button" class="op-btn operation-func" data-op="tanh">tanh</button>
+          </div>
+          <div class="op-row">
+            <button type="button" class="op-btn operation-func" data-op="asinh">asinh</button>
+            <button type="button" class="op-btn operation-func" data-op="acosh">acosh</button>
+            <button type="button" class="op-btn operation-func" data-op="atanh">atanh</button>
+          </div>
+        </div>
+        <div class="operator-tab-panel" data-panel="matrix" role="tabpanel">
+          <div class="op-row">
+            <button type="button" class="op-btn operation-func" data-op="det">det</button>
+            <button type="button" class="op-btn analysis-func" data-op="tr">tr</button>
+            <button type="button" class="op-btn operation-func" data-op="norm">norm</button>
+            <button type="button" class="op-btn operation-func" data-op="t">T</button>
+          </div>
+          <div class="op-row">
+            <button type="button" class="op-btn operation-func" data-op="H">H</button>
+            <button type="button" class="op-btn operation-func" data-op="inv">inv</button>
+            <button type="button" class="op-btn analysis-func" data-op="rref">rref</button>
+            <button type="button" class="op-btn analysis-func" data-op="eig">eig</button>
+          </div>
+          <div class="op-row">
+            <button type="button" class="op-btn analysis-func" data-op="LU">LU</button>
+            <button type="button" class="op-btn analysis-func" data-op="SVD">SVD</button>
+            <button type="button" class="op-btn analysis-func" data-op="QR">QR</button>
+            <button type="button" class="op-btn analysis-func" data-op="jord">jord</button>
+          </div>
+        </div>
+        <div class="operator-tab-panel" data-panel="vector" role="tabpanel">
+          <div class="op-row">
+            <button type="button" class="op-btn binary-op" data-op="·">·</button>
+            <button type="button" class="op-btn binary-op" data-op="×">×</button>
+            <button type="button" class="op-btn operation-func" data-op="norm">norm</button>
+          </div>
+          <div class="op-row">
+            <button type="button" class="op-btn operation-func" data-op="grad">grad</button>
+            <button type="button" class="op-btn operation-func" data-op="div">div</button>
+            <button type="button" class="op-btn operation-func" data-op="rot">rot</button>
+            <button type="button" class="op-btn operation-func" data-op="laplacian">laplacian</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="workspace-add-row">
+      <button type="button" class="add-matrix-btn">行列・ベクトル追加</button>
+    </div>
+    <div class="variable-panel"></div>
+    <div class="matrices-container"></div>
+    </div>
+
+    <div class="result-log-wrapper">
+      <div class="result-log-title">結果ログ</div>
+      <div class="result-log"></div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='vendor/katex/katex.min.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

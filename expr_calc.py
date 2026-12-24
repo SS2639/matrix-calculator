@@ -1,10 +1,16 @@
 import ast
-import json
-from pathlib import Path
+import keyword
+import re
 
-from sympy import Matrix, simplify, sqrt, exp, sin, cos, log, I, pi, E, symbols, Symbol, Expr, MatrixBase, oo, zoo, nan, Integer, Float, Rational
+from sympy import (
+    Matrix, diff, simplify, sqrt, exp, log, Abs,
+    sin, cos, tan, asin, acos, atan,
+    sinh, cosh, tanh, asinh, acosh, atanh,
+    I, pi, E, Symbol, Expr, MatrixBase, oo, zoo, nan, Integer, Float, Rational,
+)
 from sympy.matrices.common import NonInvertibleMatrixError
 from sympy.parsing.sympy_parser import parse_expr, standard_transformations, auto_symbol
+from sympy.printing.latex import LatexPrinter
 
 ALLOWED_NODES = (
     ast.Expression, ast.BinOp, ast.UnaryOp, ast.Call,
@@ -12,8 +18,6 @@ ALLOWED_NODES = (
     ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow, ast.UAdd, ast.USub
 )
 
-_DATA_DIR = Path(__file__).resolve().parent / "static" / "data"
-_ALLOWED_SYMBOLS_JSON = _DATA_DIR / "allowed_symbols.json"
 _SAFE_PARSE_TRANSFORMATIONS = tuple(t for t in standard_transformations if t is not auto_symbol)
 _SAFE_PARSE_GLOBALS = {
     "__builtins__": {},
@@ -22,17 +26,88 @@ _SAFE_PARSE_GLOBALS = {
     "Rational": Rational,
 }
 
+_SYMBOL_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,31}$")
+_NUMERIC_NAME_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
+_RESERVED_SYMBOL_NAMES = frozenset({
+    "Matrix", "rref", "det", "inv", "t", "H", "tr", "eig", "QR", "jord",
+    "norm", "LU", "SVD",
+    "sqrt", "exp", "log", "abs",
+    "sin", "cos", "tan", "asin", "acos", "atan",
+    "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
+    "pi", "E", "i",
+    "dot", "cross", "grad", "div", "rot", "laplacian",
+    # parse_expr が数値リテラルをこれらの呼び出しへ書き換える
+    "Integer", "Float", "Rational",
+})
 
-def _load_allowed_symbols():
-    """式に現れてよい SymPy 記号（1文字）。単一ソース: static/data/allowed_symbols.json"""
-    with open(_ALLOWED_SYMBOLS_JSON, encoding="utf-8") as f:
-        data = json.load(f)
-    if not isinstance(data, list) or not all(isinstance(x, str) and len(x) == 1 for x in data):
-        raise ValueError("allowed_symbols.json must be a JSON array of single-character strings")
-    return frozenset(data)
+# セルと val、および式バーの関数トークンで使えるスカラー関数・定数。行列関数はここへ入れない。
+_SCALAR_MATH = {
+    "sqrt": sqrt,
+    "exp": exp,
+    "log": log,
+    "abs": Abs,
+    "sin": sin,
+    "cos": cos,
+    "tan": tan,
+    "asin": asin,
+    "acos": acos,
+    "atan": atan,
+    "sinh": sinh,
+    "cosh": cosh,
+    "tanh": tanh,
+    "asinh": asinh,
+    "acosh": acosh,
+    "atanh": atanh,
+    "pi": pi,
+    "E": E,
+    "i": I,
+}
 
 
-ALLOWED_SYMBOLS = _load_allowed_symbols()
+_VECTOR_BINOPS = {"·": "dot", "×": "cross"}
+_INFIX_PREC = {
+    "+": (1, "L"),
+    "-": (1, "L"),
+    "*": (2, "L"),
+    "/": (2, "L"),
+    "·": (2, "L"),
+    "×": (2, "L"),
+    "**": (4, "R"),
+}
+_SHAPE_MESSAGE = "行列サイズが一致しないため計算できません"
+_COORDINATES = ("x", "y", "z")
+_TYPE_MESSAGE = "引数の種類が違います"
+
+
+def _require_column(value):
+    if not isinstance(value, MatrixBase) or int(value.cols) != 1 or int(value.rows) < 1:
+        raise CalcInputError(_SHAPE_MESSAGE, code="MATRIX_SHAPE_ERROR")
+    return value
+
+
+def _vector_dot(left, right):
+    left = _require_column(left)
+    right = _require_column(right)
+    if int(left.rows) != int(right.rows):
+        raise CalcInputError(_SHAPE_MESSAGE, code="MATRIX_SHAPE_ERROR")
+    return left.dot(right)
+
+
+def _vector_cross(left, right):
+    left = _require_column(left)
+    right = _require_column(right)
+    if int(left.rows) != 3 or int(right.rows) != 3:
+        raise CalcInputError(_SHAPE_MESSAGE, code="MATRIX_SHAPE_ERROR")
+    return left.cross(right)
+
+
+def _factor_dict(decompose, keys):
+    def apply(matrix):
+        parts = decompose(matrix)
+        return {key: parts[index] for index, key in enumerate(keys)}
+
+    return apply
+
 
 # 式に混入しがちな全角演算子・記号を半角に統一（ast.parse 用）
 _OP_NORMALIZE = str.maketrans({
@@ -56,15 +131,105 @@ class CalcInputError(ValueError):
         self.details = details
 
 
+def parse_declared_symbol_names(symbol_table, *, max_count, max_name_chars):
+    """変数表を検証し、正規化した名前の並びを返す。
+
+    欠落した symbols は呼び出し側が空オブジェクトとして渡す。
+    空のオブジェクトは宣言ゼロである。
+    """
+    if not isinstance(symbol_table, dict):
+        raise CalcInputError(
+            "symbols はオブジェクトで指定してください",
+            code="INVALID_SYMBOL_TABLE",
+        )
+    if len(symbol_table) > max_count:
+        raise CalcInputError(
+            f"独立変数の数が上限を超えています（最大 {max_count}）",
+            code="SYMBOL_LIMIT_EXCEEDED",
+        )
+
+    names = []
+    seen = set()
+    for raw_key, spec in symbol_table.items():
+        key = raw_key.strip() if isinstance(raw_key, str) else str(raw_key).strip()
+        if key in seen:
+            raise CalcInputError(
+                f"独立変数名が不正です: {key}",
+                code="INVALID_SYMBOL_NAME",
+            )
+        _validate_symbol_name(key, max_name_chars=max_name_chars)
+        if not isinstance(spec, dict):
+            raise CalcInputError(
+                f"独立変数 {key} の定義が不正です",
+                code="INVALID_SYMBOL_TABLE",
+            )
+        if spec.get("kind") != "scalar":
+            raise CalcInputError(
+                f"独立変数 {key} の種類は scalar のみです",
+                code="SYMBOL_KIND_UNSUPPORTED",
+            )
+        seen.add(key)
+        names.append(key)
+    return tuple(names)
+
+
+def _validate_symbol_name(name, *, max_name_chars):
+    if (
+        name.startswith("__")
+        or name in _RESERVED_SYMBOL_NAMES
+        or keyword.iskeyword(name)
+    ):
+        raise CalcInputError(
+            f"この独立変数名は使えません: {name}",
+            code="RESERVED_SYMBOL_NAME",
+        )
+    if (
+        not name
+        or _NUMERIC_NAME_RE.fullmatch(name)
+        or not _SYMBOL_NAME_RE.fullmatch(name)
+        or len(name) > max_name_chars
+    ):
+        raise CalcInputError(
+            f"独立変数名が不正です: {name}",
+            code="INVALID_SYMBOL_NAME",
+        )
+
+
+class _SymbolClassLatexPrinter(LatexPrinter):
+    """宣言された記号だけを var-{kind} で包む。"""
+
+    def __init__(self, symbol_kinds):
+        super().__init__({
+            "imaginary_unit": "i",
+            "mat_str": "bmatrix",
+            "mat_delim": None,
+        })
+        self._symbol_kinds = symbol_kinds
+
+    def _print_Symbol(self, expr):
+        kind = self._symbol_kinds.get(expr.name)
+        if kind is None:
+            return super()._print_Symbol(expr)
+        return rf"\htmlClass{{var-{kind}}}{{{expr.name}}}"
+
+
 class MatrixCalculator:
-    def __init__(self, tokens, matrices):
+    def __init__(self, tokens, matrices, declared_names=()):
         self.tokens = tokens
         self.matrices = matrices
+        if declared_names is None:
+            declared_names = ()
+        self.declared_names = tuple(declared_names)
+        self._symbol_objects = {name: Symbol(name) for name in self.declared_names}
+        self._latex_printer = _SymbolClassLatexPrinter(
+            {name: "scalar" for name in self.declared_names}
+        )
 
     def evaluate(self):
         try:
             expr = self.tokens_to_expr()
             self.check_syntax(expr)
+            self._reject_unknown_expr_names(expr)
             env = self.build_env()
             # Python eval を避け、SymPy の式パーサのみで評価する
             try:
@@ -102,15 +267,175 @@ class MatrixCalculator:
                 return {"type": "error", "code": "MATRIX_SHAPE_ERROR", "message": "行列サイズが一致しないため計算できません"}
             return {"type": "error", "code": "CALC_UNKNOWN_ERROR", "message": "計算中にエラーが発生しました"}
 
-    # トークンから式文字列に変換
+    # トークンから式文字列に変換。symbol の位置には検証済みの名前だけを出す。
     def tokens_to_expr(self):
-        expr = []
-        for t in self.tokens:
-            if t["type"] == "matrix":
-                expr.append(f"__M{t['matrixId']}")
-            else:
-                expr.append(t.get("content", ""))
-        return "".join(expr).translate(_OP_NORMALIZE)
+        if any(self._is_vector_binop(token) for token in self.tokens):
+            rendered = self._render_vector_expr()
+        else:
+            rendered = self._join_token_parts()
+        return rendered.translate(_OP_NORMALIZE)
+
+    def _is_vector_binop(self, token):
+        return token.get("type") == "binary-op" and token.get("content") in _VECTOR_BINOPS
+
+    def _join_token_parts(self):
+        parts = []
+        for token in self.tokens:
+            parts.append(self._token_atom(token))
+        return " ".join(parts)
+
+    def _token_atom(self, token):
+        if token.get("type") == "matrix":
+            return f"__M{token['matrixId']}"
+        if token.get("type") == "symbol":
+            return self._declared_symbol_token_name(token)
+        if token.get("type") == "scalar":
+            return self._scalar_atom(token)
+        return str(token.get("content", ""))
+
+    def _scalar_atom(self, token):
+        content = token.get("content", "")
+        if not isinstance(content, str):
+            content = str(content)
+        normalized = content.translate(_OP_NORMALIZE)
+        self._parse_matrix_cell(normalized)
+        return f"({normalized})"
+
+    def _render_vector_expr(self):
+        node, index = self._parse_prec(0, 0)
+        if index != len(self.tokens):
+            raise CalcInputError(
+                "括弧や式の構文が正しくありません",
+                code="INVALID_EXPRESSION_SYNTAX",
+            )
+        return self._emit_expr(node)
+
+    def _parse_prec(self, index, min_prec):
+        node, index = self._parse_prefix(index)
+        while index < len(self.tokens):
+            op = self._infix_op(self.tokens[index])
+            if op is None:
+                break
+            prec, assoc = _INFIX_PREC[op]
+            if prec < min_prec:
+                break
+            next_min = prec + 1 if assoc == "L" else prec
+            right, index = self._parse_prec(index + 1, next_min)
+            node = ("bin", op, node, right)
+        return node, index
+
+    def _parse_prefix(self, index):
+        if index >= len(self.tokens):
+            raise CalcInputError(
+                "括弧や式の構文が正しくありません",
+                code="INVALID_EXPRESSION_SYNTAX",
+            )
+        token = self.tokens[index]
+        typ = token.get("type")
+        content = str(token.get("content", ""))
+        if typ == "paren":
+            if content != "(":
+                raise CalcInputError(
+                    "括弧や式の構文が正しくありません",
+                    code="INVALID_EXPRESSION_SYNTAX",
+                )
+            node, index = self._parse_prec(index + 1, 0)
+            return node, self._expect_close(index)
+        if typ == "binary-op" and content in {"+", "-"}:
+            node, index = self._parse_prec(index + 1, 3)
+            return ("unary", content, node), index
+        if typ == "binary-op":
+            raise CalcInputError(
+                "括弧や式の構文が正しくありません",
+                code="INVALID_EXPRESSION_SYNTAX",
+            )
+        if typ in {"operation-func", "analysis-func"}:
+            return self._parse_call(index, content)
+        return ("atom", self._token_atom(token)), index + 1
+
+    def _parse_call(self, index, content):
+        glued_open = content.endswith("(")
+        name = content[:-1] if glued_open else content
+        next_index = index + 1
+        has_open = glued_open or (
+            next_index < len(self.tokens) and self._is_open_paren(self.tokens[next_index])
+        )
+        if not has_open:
+            return ("atom", content), index + 1
+        if not glued_open:
+            next_index += 1
+        if next_index < len(self.tokens) and self._is_close_paren(self.tokens[next_index]):
+            return ("call", name, None), next_index + 1
+        arg, after = self._parse_prec(next_index, 0)
+        return ("call", name, arg), self._expect_close(after)
+
+    def _infix_op(self, token):
+        if token.get("type") != "binary-op":
+            return None
+        content = str(token.get("content", ""))
+        if content in _INFIX_PREC:
+            return content
+        return None
+
+    def _expect_close(self, index):
+        if index >= len(self.tokens) or not self._is_close_paren(self.tokens[index]):
+            raise CalcInputError(
+                "括弧や式の構文が正しくありません",
+                code="INVALID_EXPRESSION_SYNTAX",
+            )
+        return index + 1
+
+    def _is_open_paren(self, token):
+        return token.get("type") == "paren" and token.get("content") == "("
+
+    def _is_close_paren(self, token):
+        return token.get("type") == "paren" and token.get("content") == ")"
+
+    def _emit_expr(self, node):
+        kind = node[0]
+        if kind == "atom":
+            return node[1]
+        if kind == "unary":
+            return f"{node[1]} {self._emit_expr(node[2])}"
+        if kind == "call":
+            if node[2] is None:
+                return f"{node[1]}()"
+            return f"{node[1]}({self._emit_expr(node[2])})"
+        op, left, right = node[1], node[2], node[3]
+        if op in _VECTOR_BINOPS:
+            return f"{_VECTOR_BINOPS[op]}({self._emit_expr(left)}, {self._emit_expr(right)})"
+        return f"{self._emit_expr(left)} {op} {self._emit_expr(right)}"
+
+    def _declared_symbol_token_name(self, token):
+        raw = token.get("name")
+        if not isinstance(raw, str) or raw.strip() == "":
+            raw = token.get("content", "")
+        name = raw.strip() if isinstance(raw, str) else str(raw).strip()
+        if name not in self._symbol_objects:
+            raise CalcInputError(
+                f"未宣言の独立変数です: {name}",
+                code="UNKNOWN_SYMBOL",
+                name=name,
+            )
+        return name
+
+    def _reject_unknown_expr_names(self, expr):
+        known = set(self._base_env())
+        known.update(f"__M{mid}" for mid in self.matrices)
+        for token in self.tokens:
+            if token.get("type") == "matrix" and token.get("matrixId"):
+                known.add(f"__M{token['matrixId']}")
+        self._reject_unknown_names(expr, known)
+
+    def _reject_unknown_names(self, expr, known):
+        tree = ast.parse(expr, mode="eval")
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and node.id not in known:
+                raise CalcInputError(
+                    f"未宣言の独立変数です: {node.id}",
+                    code="UNKNOWN_SYMBOL",
+                    name=node.id,
+                )
 
     # 許可構文チェック
     def check_syntax(self, expr):
@@ -125,8 +450,7 @@ class MatrixCalculator:
         except SyntaxError:
             raise CalcInputError("括弧や式の構文が正しくありません", code="INVALID_EXPRESSION_SYNTAX")
 
-    # 計算環境構築
-    def build_env(self):
+    def _base_env(self):
         env = {
             "Matrix": Matrix,
             "rref": lambda M: M.rref()[0],
@@ -145,27 +469,78 @@ class MatrixCalculator:
                     ]
                 }
             )(M.eigenvects()),
-            "QR": lambda M: (
-                lambda qr: {"Q": qr[0], "R": qr[1]}
-            )(M.QRdecomposition()),
-            "jord": lambda M: (
-                lambda jordan: {
-                    "P": jordan[0],
-                    "J": jordan[1],
-                }
-            )(M.jordan_form()),
+            "QR": _factor_dict(lambda M: M.QRdecomposition(), ("Q", "R")),
+            "jord": _factor_dict(lambda M: M.jordan_form(), ("P", "J")),
             "norm": lambda M: M.norm(),
-            "LU": lambda M: (
-                lambda lu: {"L": lu[0], "U": lu[1]}
-            )(M.LUdecomposition()[:2]),
-            "SVD": lambda M: (
-                lambda svd: {"U": svd[0], "S": svd[1], "V": svd[2]}
-            )(M.singular_value_decomposition()),
-            "sqrt": sqrt, "i": I, "exp": exp, "sin": sin,
-            "cos": cos, "log": log, "pi": pi, "E": E
+            "dot": _vector_dot,
+            "cross": _vector_cross,
+            "grad": self._grad,
+            "div": self._div,
+            "rot": self._rot,
+            "laplacian": self._laplacian,
+            "LU": _factor_dict(lambda M: M.LUdecomposition()[:2], ("L", "U")),
+            "SVD": _factor_dict(
+                lambda M: M.singular_value_decomposition(),
+                ("U", "S", "V"),
+            ),
+            **_SCALAR_MATH,
         }
-        for s in ALLOWED_SYMBOLS:
-            env[s] = symbols(s)
+        env.update(self._symbol_objects)
+        return env
+
+    def _require_coordinates(self):
+        missing = [name for name in _COORDINATES if name not in self._symbol_objects]
+        if missing:
+            raise CalcInputError(
+                f"座標が宣言されていません: {', '.join(missing)}",
+                code="COORDINATE_REQUIRED",
+            )
+        return tuple(self._symbol_objects[name] for name in _COORDINATES)
+
+    def _require_scalar_field(self, value):
+        self._require_coordinates()
+        if isinstance(value, MatrixBase) or not isinstance(value, (Expr, int, float)):
+            raise CalcInputError(_TYPE_MESSAGE, code="VECTOR_CALC_TYPE")
+        return value
+
+    def _require_vector_field(self, value):
+        self._require_coordinates()
+        if (
+            not isinstance(value, MatrixBase)
+            or int(value.rows) != 3
+            or int(value.cols) != 1
+        ):
+            raise CalcInputError(_TYPE_MESSAGE, code="VECTOR_CALC_TYPE")
+        return value
+
+    def _grad(self, expr):
+        x, y, z = self._require_coordinates()
+        expr = self._require_scalar_field(expr)
+        return Matrix([diff(expr, x), diff(expr, y), diff(expr, z)])
+
+    def _div(self, expr):
+        x, y, z = self._require_coordinates()
+        field = self._require_vector_field(expr)
+        return diff(field[0, 0], x) + diff(field[1, 0], y) + diff(field[2, 0], z)
+
+    def _rot(self, expr):
+        x, y, z = self._require_coordinates()
+        field = self._require_vector_field(expr)
+        fx, fy, fz = field[0, 0], field[1, 0], field[2, 0]
+        return Matrix([
+            diff(fz, y) - diff(fy, z),
+            diff(fx, z) - diff(fz, x),
+            diff(fy, x) - diff(fx, y),
+        ])
+
+    def _laplacian(self, expr):
+        x, y, z = self._require_coordinates()
+        expr = self._require_scalar_field(expr)
+        return diff(expr, x, 2) + diff(expr, y, 2) + diff(expr, z, 2)
+
+    # 計算環境構築
+    def build_env(self):
+        env = self._base_env()
 
         for mid, data in self.matrices.items():
             if not isinstance(data, dict) or "values" not in data:
@@ -198,6 +573,23 @@ class MatrixCalculator:
                     for col_index, value in enumerate(row, start=1):
                         try:
                             parsed_row.append(self._parse_matrix_cell(value))
+                        except CalcInputError as e:
+                            if e.code == "UNKNOWN_SYMBOL":
+                                raise CalcInputError(
+                                    str(e),
+                                    code="UNKNOWN_SYMBOL",
+                                    matrixId=mid,
+                                    row=row_index,
+                                    col=col_index,
+                                    name=e.details.get("name"),
+                                ) from e
+                            raise CalcInputError(
+                                f"行列 {mid} の {row_index}行{col_index}列に不正な値があります",
+                                code="INVALID_MATRIX_CELL",
+                                matrixId=mid,
+                                row=row_index,
+                                col=col_index
+                            ) from e
                         except Exception as e:
                             raise CalcInputError(
                                 f"行列 {mid} の {row_index}行{col_index}列に不正な値があります",
@@ -223,9 +615,9 @@ class MatrixCalculator:
             value = str(value)
         normalized = value.translate(_OP_NORMALIZE)
         self.check_syntax(normalized)
-        cell_env = {"i": I}
-        for s in ALLOWED_SYMBOLS:
-            cell_env[s] = symbols(s)
+        cell_env = dict(_SCALAR_MATH)
+        cell_env.update(self._symbol_objects)
+        self._reject_unknown_names(normalized, set(cell_env))
         return parse_expr(
             normalized,
             local_dict=cell_env,
@@ -233,13 +625,31 @@ class MatrixCalculator:
             transformations=_SAFE_PARSE_TRANSFORMATIONS,
         )
 
-    # 出力用文字列化 (I → i)
+    # 虚数単位のノードだけを i にする。変数 I の表示は I のまま残す。
     def _to_user_str(self, x):
-        return str(simplify(x)).replace("I", "i")
+        simplified = simplify(x)
+        if isinstance(simplified, Expr):
+            simplified = simplified.xreplace({I: Symbol("i")})
+        return str(simplified)
 
     def _matrix_to_user_str(self, mat):
         data = mat.tolist()
         return [[self._to_user_str(c) for c in row] for row in data]
+
+    def _latex_of(self, expr):
+        return self._latex_printer.doprint(simplify(expr))
+
+    def _matrix_parts(self, mat):
+        return self._matrix_to_user_str(mat), self._latex_of(mat)
+
+    def _component_payload(self, result_type, items):
+        values = {}
+        latex = {}
+        for key, matrix in items:
+            text, rendered = self._matrix_parts(matrix)
+            values[key] = text
+            latex[f"{key}Latex"] = rendered
+        return {"type": result_type, **values, **latex}
 
     def _build_eigenvector_basis_matrix(self, eigenvector_blocks):
         """eig() の結果から n x n の基底行列 P を構成する。"""
@@ -295,63 +705,68 @@ class MatrixCalculator:
 
         # 単一行列
         if isinstance(elem, MatrixBase):
+            values, latex = self._matrix_parts(elem)
             return {
                 "type": "matrix",
-                "values": self._matrix_to_user_str(elem)
+                "values": values,
+                "latex": latex,
             }
 
         # 解析系の dict
         elif isinstance(elem, dict):
             # QR分解
             if "Q" in elem and "R" in elem:
-                return {
-                    "type": "QR",
-                    "Q": self._matrix_to_user_str(elem["Q"]),
-                    "R": self._matrix_to_user_str(elem["R"])
-                }
+                return self._component_payload("QR", (
+                    ("Q", elem["Q"]),
+                    ("R", elem["R"]),
+                ))
 
             # 固有値分解
             elif "eigenvalues" in elem and "eigenvectors" in elem:
                 basis_matrix = self._build_eigenvector_basis_matrix(elem["eigenvectors"])
+                p_values, p_latex = self._matrix_parts(basis_matrix)
                 return {
                     "type": "eig",
                     "eigenvalues": [self._to_user_str(ev) for ev in elem["eigenvalues"]],
+                    "eigenvaluesLatex": [self._latex_of(ev) for ev in elem["eigenvalues"]],
                     "multiplicities": elem["multiplicities"],
                     "eigenvectors": [self._matrix_to_user_str(vec) for vec in elem["eigenvectors"]],
-                    "P": self._matrix_to_user_str(basis_matrix),
+                    "P": p_values,
+                    "PLatex": p_latex,
                 }
 
             # ジョルダン分解
             elif "P" in elem and "J" in elem:
-                return {
-                    "type": "jord",
-                    "J": self._matrix_to_user_str(elem["J"]),
-                    "P": self._matrix_to_user_str(elem["P"])
-                }
+                return self._component_payload("jord", (
+                    ("J", elem["J"]),
+                    ("P", elem["P"]),
+                ))
 
             # LU 分解
             elif "L" in elem and "U" in elem:
-                return {
-                    "type": "LU",
-                    "L": self._matrix_to_user_str(elem["L"]),
-                    "U": self._matrix_to_user_str(elem["U"]),
-                }
+                return self._component_payload("LU", (
+                    ("L", elem["L"]),
+                    ("U", elem["U"]),
+                ))
 
             # SVD
             elif "U" in elem and "S" in elem and "V" in elem:
-                return {
-                    "type": "SVD",
-                    "U": self._matrix_to_user_str(elem["U"]),
-                    "S": self._matrix_to_user_str(elem["S"]),
-                    "V": self._matrix_to_user_str(elem["V"]),
-                }
+                return self._component_payload("SVD", (
+                    ("U", elem["U"]),
+                    ("S", elem["S"]),
+                    ("V", elem["V"]),
+                ))
 
             else:
                 return {"type": "info", **elem}
 
         # スカラー
         elif isinstance(elem, (int, float, complex, str, Symbol, Expr)):
-            return {"type": "scalar", "value": self._to_user_str(elem)}
+            return {
+                "type": "scalar",
+                "value": self._to_user_str(elem),
+                "latex": self._latex_of(elem),
+            }
 
         # 想定外はエラー
         else:
