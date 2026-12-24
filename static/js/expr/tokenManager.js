@@ -119,8 +119,16 @@ export class TokenManager {
       return;
     }
     if (this.cursorIndex > 0) {
-      this.tokens.splice(this.cursorIndex - 1, 1);
-      this.cursorIndex--;
+      const prev = this.tokens[this.cursorIndex - 1];
+      const prev2 = this.cursorIndex > 1 ? this.tokens[this.cursorIndex - 2] : null;
+      const isPair =
+        prev.type === "paren" &&
+        prev.content === "(" &&
+        prev2 &&
+        (prev2.type === "operation-func" || prev2.type === "analysis-func");
+      const n = isPair ? 2 : 1;
+      this.tokens.splice(this.cursorIndex - n, n);
+      this.cursorIndex -= n;
       this.renderAll();
     }
   }
@@ -280,6 +288,9 @@ export class TokenManager {
       return;
     }
     this.addToken(op, type);
+    if (type === "operation-func" || type === "analysis-func") {
+      this.addToken("(", "paren");
+    }
     this.bar?.focus({ preventScroll: true });
   }
 
