@@ -266,6 +266,19 @@ function renderResultItem(tokens, item, matricesContainer, options = {}) {
       appendLabeledMatrix(body, "D", item.D, "D", matricesContainer, item.DLatex, tokenManager);
       break;
 
+    case "basis": {
+      const kindLabel = item.kind === "null" ? "零空間" : "列空間";
+      if (!item.dim) {
+        body.appendChild(createTextDiv(`${kindLabel}の基底：{0}（次元 0）`));
+      } else {
+        body.appendChild(createTextDiv(`${kindLabel}の基底（次元 ${item.dim}）`));
+        (item.vectors || []).forEach((vec, i) => {
+          appendLabeledMatrix(body, `v${i + 1}`, vec, `v${i + 1}`, matricesContainer, (item.vectorsLatex || [])[i], tokenManager);
+        });
+      }
+      break;
+    }
+
     default:
       body.appendChild(createTextDiv(`${exprStr} は不明な結果形式 (${item.type})`));
       break;

@@ -30,7 +30,7 @@ _SYMBOL_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,31}$")
 _NUMERIC_NAME_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
 _RESERVED_SYMBOL_NAMES = frozenset({
     "Matrix", "rref", "det", "inv", "t", "H", "tr", "eig", "QR", "jord",
-    "norm", "LU", "SVD", "rank", "solve", "charpoly", "diag",
+    "norm", "LU", "SVD", "rank", "solve", "charpoly", "diag", "null", "col",
     "sqrt", "exp", "log", "abs",
     "sin", "cos", "tan", "asin", "acos", "atan",
     "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
@@ -131,6 +131,21 @@ def _diagonalize(M):
             "この行列は対角化できません", code="NOT_DIAGONALIZABLE"
         ) from e
     return {"__diag__": True, "P": P.applyfunc(simplify), "D": D.applyfunc(simplify)}
+
+
+def _null_basis(M):
+    """零空間の基底（列ベクトルのリスト）。"""
+    if not isinstance(M, MatrixBase):
+        raise CalcInputError(_TYPE_MESSAGE, code="MATRIX_SHAPE_ERROR")
+    return {"__basis__": "null", "vectors": [v.applyfunc(simplify) for v in M.nullspace()]}
+
+
+def _col_basis(M):
+    """列空間の基底（A のピボット列）。"""
+    if not isinstance(M, MatrixBase):
+        raise CalcInputError(_TYPE_MESSAGE, code="MATRIX_SHAPE_ERROR")
+    _, pivots = M.rref()
+    return {"__basis__": "col", "vectors": [M[:, j] for j in pivots]}
 
 
 def _solve_augmented(aug):
@@ -500,6 +515,8 @@ class MatrixCalculator:
             "solve": _solve_augmented,
             "charpoly": _charpoly,
             "diag": _diagonalize,
+            "null": _null_basis,
+            "col": _col_basis,
             "inv": lambda M: M.inv(),
             "t": lambda M: M.T,
             "H": lambda M: M.H,
@@ -830,6 +847,16 @@ class MatrixCalculator:
 
             elif "__solve__" in elem:
                 return self._solve_payload(elem)
+
+            elif "__basis__" in elem:
+                parts = [self._matrix_parts(v) for v in elem["vectors"]]
+                return {
+                    "type": "basis",
+                    "kind": elem["__basis__"],
+                    "dim": len(parts),
+                    "vectors": [p[0] for p in parts],
+                    "vectorsLatex": [p[1] for p in parts],
+                }
 
             else:
                 return {"type": "info", **elem}
