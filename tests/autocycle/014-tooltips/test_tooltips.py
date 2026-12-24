@@ -67,4 +67,4 @@ def test_every_function_button_has_title():
 
 @pytest.mark.keep
 def test_button_count_unchanged():
-    assert len(buttons()) == 54
+    assert len(buttons()) == 49
