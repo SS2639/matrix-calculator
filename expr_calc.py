@@ -79,6 +79,13 @@ _COORDINATES = ("x", "y", "z")
 _TYPE_MESSAGE = "引数の種類が違います"
 
 
+def _sq(value):
+    # 正方行列でなければ NON_SQUARE_MATRIX にする（スカラーなどはそのまま通す）
+    if isinstance(value, MatrixBase) and value.rows != value.cols:
+        raise CalcInputError("この演算は正方行列でのみ実行できます", code="NON_SQUARE_MATRIX")
+    return value
+
+
 def _require_column(value):
     if not isinstance(value, MatrixBase) or int(value.cols) != 1 or int(value.rows) < 1:
         raise CalcInputError(_SHAPE_MESSAGE, code="MATRIX_SHAPE_ERROR")
@@ -313,14 +320,15 @@ class MatrixCalculator:
                 "message": str(e),
                 **e.details
             }
-        except ValueError as e:
-            return {"type": "error", "code": "CALC_VALUE_ERROR", "message": "入力値に問題があります"}
         except Exception as e:
-            error_name = type(e).__name__
-            if error_name == "NonSquareMatrixError":
+            # NonSquareMatrixError / ShapeError は ValueError の子クラスなので、先に型名で判定する
+            names = {c.__name__ for c in type(e).__mro__}
+            if names & {"NonSquareMatrixError", "DMNonSquareMatrixError"}:
                 return {"type": "error", "code": "NON_SQUARE_MATRIX", "message": "この演算は正方行列でのみ実行できます"}
-            if "ShapeError" in error_name:
+            if names & {"ShapeError", "DMShapeError"}:
                 return {"type": "error", "code": "MATRIX_SHAPE_ERROR", "message": "行列サイズが一致しないため計算できません"}
+            if isinstance(e, ValueError):
+                return {"type": "error", "code": "CALC_VALUE_ERROR", "message": "入力値に問題があります"}
             return {"type": "error", "code": "CALC_UNKNOWN_ERROR", "message": "計算中にエラーが発生しました"}
 
     # トークンから式文字列に変換。symbol の位置には検証済みの名前だけを出す。
@@ -510,17 +518,17 @@ class MatrixCalculator:
         env = {
             "Matrix": Matrix,
             "rref": lambda M: M.rref()[0],
-            "det": lambda M: M.det(),
+            "det": lambda M: _sq(M).det(),
             "rank": lambda M: Integer(M.rank()),
             "solve": _solve_augmented,
             "charpoly": _charpoly,
             "diag": _diagonalize,
             "null": _null_basis,
             "col": _col_basis,
-            "inv": lambda M: M.inv(),
+            "inv": lambda M: _sq(M).inv(),
             "t": lambda M: M.T,
             "H": lambda M: M.H,
-            "tr": lambda M: M.trace(),
+            "tr": lambda M: _sq(M).trace(),
             "eig": lambda M: (
                 lambda eigvects: {
                     "eigenvalues": [simplify(ev) for ev, _, _ in eigvects],
@@ -530,9 +538,9 @@ class MatrixCalculator:
                         for _, _, vecs in eigvects
                     ]
                 }
-            )(M.eigenvects()),
+            )(_sq(M).eigenvects()),
             "QR": _factor_dict(lambda M: M.QRdecomposition(), ("Q", "R")),
-            "jord": _factor_dict(lambda M: M.jordan_form(), ("P", "J")),
+            "jord": _factor_dict(lambda M: _sq(M).jordan_form(),("P", "J")),
             "norm": lambda M: M.norm(),
             "dot": _vector_dot,
             "cross": _vector_cross,
