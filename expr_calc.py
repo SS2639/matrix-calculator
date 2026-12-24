@@ -30,7 +30,7 @@ _SYMBOL_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,31}$")
 _NUMERIC_NAME_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
 _RESERVED_SYMBOL_NAMES = frozenset({
     "Matrix", "rref", "det", "inv", "t", "H", "tr", "eig", "QR", "jord",
-    "norm", "LU", "SVD", "rank", "solve",
+    "norm", "LU", "SVD", "rank", "solve", "charpoly",
     "sqrt", "exp", "log", "abs",
     "sin", "cos", "tan", "asin", "acos", "atan",
     "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
@@ -107,6 +107,15 @@ def _factor_dict(decompose, keys):
         return {key: parts[index] for index, key in enumerate(keys)}
 
     return apply
+
+
+def _charpoly(M):
+    """特性多項式 det(λI − A) を展開した形で返す。"""
+    if not isinstance(M, MatrixBase) or M.rows != M.cols:
+        raise CalcInputError(
+            "この演算は正方行列でのみ実行できます", code="NON_SQUARE_MATRIX"
+        )
+    return M.charpoly(Symbol("λ")).as_expr().expand()
 
 
 def _solve_augmented(aug):
@@ -474,6 +483,7 @@ class MatrixCalculator:
             "det": lambda M: M.det(),
             "rank": lambda M: Integer(M.rank()),
             "solve": _solve_augmented,
+            "charpoly": _charpoly,
             "inv": lambda M: M.inv(),
             "t": lambda M: M.T,
             "H": lambda M: M.H,
