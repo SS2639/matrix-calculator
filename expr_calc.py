@@ -78,6 +78,63 @@ def _unwrap_1x1(fn):
     return wrapper
 
 
+def _matrix_function(name, fn):
+    """スカラー関数を行列にかけたら、行列の関数 f(A) として計算する（1×1 は中の数にかける）。"""
+    def undefined(reason=""):
+        suffix = f"（{reason}）" if reason else ""
+        return CalcInputError(
+            f"この行列には {name} を計算できません{suffix}",
+            code="MATRIX_FUNCTION_UNDEFINED",
+            function=name,
+        )
+
+    def wrapper(arg, *rest, **kw):
+        if not isinstance(arg, MatrixBase):
+            return fn(arg, *rest, **kw)
+        if arg.shape == (1, 1):
+            return fn(arg[0, 0], *rest, **kw)
+        _sq(arg)
+        if rest or kw:
+            return fn(arg, *rest, **kw)
+        n = int(arg.rows)
+        try:
+            P, J = arg.jordan_form()
+        except Exception:
+            raise undefined("固有値を求められません")
+        x = Symbol("_x_mf")
+        derivs = [fn(x)]
+        F = Matrix.zeros(n, n)
+        i = 0
+        try:
+            while i < n:
+                j = i
+                while j + 1 < n and J[j, j + 1] == 1:
+                    j += 1
+                size = j - i + 1
+                lam = J[i, i]
+                while len(derivs) < size:
+                    derivs.append(diff(derivs[-1], x))
+                fact = 1
+                for k in range(size):
+                    if k:
+                        fact *= k
+                    val = derivs[k].subs(x, lam) / fact
+                    if val.has(zoo, nan, oo, -oo):
+                        raise undefined("固有値で関数が定義されません")
+                    for r in range(size - k):
+                        F[i + r, i + r + k] = val
+                i = j + 1
+            result = (P * F * P.inv()).applyfunc(simplify)
+        except CalcInputError:
+            raise
+        except Exception:
+            raise undefined()
+        if result.has(zoo, nan, oo, -oo):
+            raise undefined("固有値で関数が定義されません")
+        return result
+    return wrapper
+
+
 _VECTOR_BINOPS ={"·": "dot", "×": "cross"}
 _INFIX_PREC = {
     "+": (1, "L"),
@@ -650,7 +707,11 @@ class MatrixCalculator:
                 ("U", "S", "V"),
             ),
             **{
-                name: (_unwrap_1x1(fn) if name in _SCALAR_FUNC_NAMES else fn)
+                name: (
+                    _unwrap_1x1(fn) if name == "abs"
+                    else _matrix_function(name, fn) if name in _SCALAR_FUNC_NAMES
+                    else fn
+                )
                 for name, fn in _SCALAR_MATH.items()
             },
         }
