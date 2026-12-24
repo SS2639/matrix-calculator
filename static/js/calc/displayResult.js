@@ -267,6 +267,7 @@ function renderResultItem(tokens, item, matricesContainer, options = {}) {
       break;
 
     case "basis": {
+      appendEquation(body, tokens, { suffix: "=", symbolNames: options.symbolNames });
       const kindLabel = item.kind === "null" ? "零空間" : "列空間";
       if (!item.dim) {
         body.appendChild(createTextDiv(`${kindLabel}の基底：{0}（次元 0）`));
