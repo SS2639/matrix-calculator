@@ -131,12 +131,12 @@ function appendEquation(body, tokens, options = {}) {
 }
 
 /** エラー行: 式は KaTeX、「→」とメッセージ・[コード] は文字で出す。 */
-function appendErrorRow(body, tokens, item, resolveMatrixNameById, symbolNames) {
+function appendErrorRow(body, tokens, item, resolveMatrixNameById, symbolNames, code) {
   const message = formatErrorMessageWithMatrixName(item.message, item.matrixId, resolveMatrixNameById);
   appendEquation(body, tokens, {
     suffix: "→",
     rightLatex: null,
-    rightFallback: `${message}${item.code ? ` [${item.code}]` : ""}`,
+    rightFallback: `${message}${code ? ` [${code}]` : ""}`,
     symbolNames,
   });
 }
@@ -222,7 +222,7 @@ function renderResultItem(tokens, item, matricesContainer, options = {}) {
 
     case "error":
       resultGroup.classList.add("error");
-      appendErrorRow(body, tokens, item, resolveMatrixNameById, options.symbolNames);
+      appendErrorRow(body, tokens, item, resolveMatrixNameById, options.symbolNames, item.code);
       break;
 
     case "eig":
