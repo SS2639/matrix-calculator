@@ -173,6 +173,45 @@ def _shape_error(left, right, rule):
     )
 
 
+def _addsub(a, b, subtract):
+    """+ / - の評価。1×1 行列と数は数として、2×2 以上の行列と数はエラーにする。"""
+    a_mat = isinstance(a, MatrixBase)
+    b_mat = isinstance(b, MatrixBase)
+    if a_mat != b_mat:
+        m = a if a_mat else b
+        if m.shape == (1, 1):
+            if a_mat:
+                a = a[0, 0]
+            else:
+                b = b[0, 0]
+        else:
+            r, c = int(m.rows), int(m.cols)
+            raise CalcInputError(
+                f"行列と数の足し算・引き算はできません（渡された行列は {r}×{c}）",
+                code="MATRIX_SCALAR_ADD",
+                shape=[r, c],
+            )
+    return a - b if subtract else a + b
+
+
+class _AddSubRewriter(ast.NodeTransformer):
+    def visit_BinOp(self, node):
+        self.generic_visit(node)
+        if isinstance(node.op, (ast.Add, ast.Sub)):
+            name = "__sub" if isinstance(node.op, ast.Sub) else "__add"
+            return ast.Call(
+                func=ast.Name(id=name, ctx=ast.Load()),
+                args=[node.left, node.right],
+                keywords=[],
+            )
+        return node
+
+
+def _rewrite_addsub(expr):
+    tree = ast.fix_missing_locations(_AddSubRewriter().visit(ast.parse(expr, mode="eval")))
+    return ast.unparse(tree)
+
+
 def _sq(value):
     # 正方行列でなければ NON_SQUARE_MATRIX にする（スカラーなどはそのまま通す）
     if isinstance(value, MatrixBase) and value.rows != value.cols:
@@ -387,11 +426,14 @@ class MatrixCalculator:
             self._reject_unknown_expr_names(expr)
             env = self.build_env()
             self._diag_ctx = (expr, env)
+            run_env = dict(env)
+            run_env["__add"] = lambda a, b: _addsub(a, b, False)
+            run_env["__sub"] = lambda a, b: _addsub(a, b, True)
             # Python eval を避け、SymPy の式パーサのみで評価する
             try:
                 evaluated = parse_expr(
-                    expr,
-                    local_dict=env,
+                    _rewrite_addsub(expr),
+                    local_dict=run_env,
                     global_dict=_SAFE_PARSE_GLOBALS,
                     transformations=_SAFE_PARSE_TRANSFORMATIONS,
                 )
