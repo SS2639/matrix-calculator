@@ -93,10 +93,33 @@ _COORDINATES = ("x", "y", "z")
 _TYPE_MESSAGE = "引数の種類が違います"
 
 
+_ADD_RULE = "足し算・引き算は同じ形の行列どうしでのみできます"
+_MUL_RULE = "掛け算は左の行列の列数と右の行列の行数が等しいときだけできます"
+
+
+def _non_square_error(value):
+    r, c = int(value.rows), int(value.cols)
+    return CalcInputError(
+        f"この演算は正方行列でのみ実行できます（渡された行列は {r}×{c}）",
+        code="NON_SQUARE_MATRIX",
+        shape=[r, c],
+    )
+
+
+def _shape_error(left, right, rule):
+    a = [int(left.rows), int(left.cols)]
+    b = [int(right.rows), int(right.cols)]
+    return CalcInputError(
+        f"{_SHAPE_MESSAGE}（{a[0]}×{a[1]} と {b[0]}×{b[1]}。{rule}）",
+        code="MATRIX_SHAPE_ERROR",
+        shapes=[a, b],
+    )
+
+
 def _sq(value):
     # 正方行列でなければ NON_SQUARE_MATRIX にする（スカラーなどはそのまま通す）
     if isinstance(value, MatrixBase) and value.rows != value.cols:
-        raise CalcInputError("この演算は正方行列でのみ実行できます", code="NON_SQUARE_MATRIX")
+        raise _non_square_error(value)
     return value
 
 
@@ -132,19 +155,17 @@ def _factor_dict(decompose, keys):
 
 def _charpoly(M):
     """特性多項式 det(λI − A) を展開した形で返す。"""
-    if not isinstance(M, MatrixBase) or M.rows != M.cols:
-        raise CalcInputError(
-            "この演算は正方行列でのみ実行できます", code="NON_SQUARE_MATRIX"
-        )
+    if not isinstance(M, MatrixBase):
+        raise CalcInputError("この演算は正方行列でのみ実行できます", code="NON_SQUARE_MATRIX")
+    _sq(M)
     return M.charpoly(Symbol("λ")).as_expr().expand()
 
 
 def _diagonalize(M):
     """A = P D P⁻¹ となる P と D を返す。"""
-    if not isinstance(M, MatrixBase) or M.rows != M.cols:
-        raise CalcInputError(
-            "この演算は正方行列でのみ実行できます", code="NON_SQUARE_MATRIX"
-        )
+    if not isinstance(M, MatrixBase):
+        raise CalcInputError("この演算は正方行列でのみ実行できます", code="NON_SQUARE_MATRIX")
+    _sq(M)
     try:
         P, D = M.diagonalize()
     except Exception as e:
@@ -308,6 +329,7 @@ class MatrixCalculator:
             self.check_syntax(expr)
             self._reject_unknown_expr_names(expr)
             env = self.build_env()
+            self._diag_ctx = (expr, env)
             # Python eval を避け、SymPy の式パーサのみで評価する
             try:
                 evaluated = parse_expr(
@@ -337,13 +359,73 @@ class MatrixCalculator:
         except Exception as e:
             # NonSquareMatrixError / ShapeError は ValueError の子クラスなので、先に型名で判定する
             names = {c.__name__ for c in type(e).__mro__}
-            if names & {"NonSquareMatrixError", "DMNonSquareMatrixError"}:
+            is_ns = bool(names & {"NonSquareMatrixError", "DMNonSquareMatrixError"})
+            is_shape = bool(names & {"ShapeError", "DMShapeError"})
+            if is_ns or is_shape:
+                detail = self._diagnose_shape()
+                if detail is not None:
+                    return {
+                        "type": "error",
+                        "code": detail.code,
+                        "message": str(detail),
+                        **detail.details,
+                    }
+            if is_ns:
                 return {"type": "error", "code": "NON_SQUARE_MATRIX", "message": "この演算は正方行列でのみ実行できます"}
-            if names & {"ShapeError", "DMShapeError"}:
+            if is_shape:
                 return {"type": "error", "code": "MATRIX_SHAPE_ERROR", "message": "行列サイズが一致しないため計算できません"}
             if isinstance(e, ValueError):
                 return {"type": "error", "code": "CALC_VALUE_ERROR", "message": "入力値に問題があります"}
             return {"type": "error", "code": "CALC_UNKNOWN_ERROR", "message": "計算中にエラーが発生しました"}
+
+    def _diagnose_shape(self):
+        """失敗した式の中から、形が合わない演算（+ - * ** ）を探して詳しいエラーを作る。"""
+        ctx = getattr(self, "_diag_ctx", None)
+        if ctx is None:
+            return None
+        expr, env = ctx
+
+        def value_of(node):
+            try:
+                return parse_expr(
+                    ast.unparse(node),
+                    local_dict=env,
+                    global_dict=_SAFE_PARSE_GLOBALS,
+                    transformations=_SAFE_PARSE_TRANSFORMATIONS,
+                )
+            except Exception:
+                return None
+
+        def post_order(node):
+            for child in ast.iter_child_nodes(node):
+                yield from post_order(child)
+            yield node
+
+        try:
+            tree = ast.parse(expr, mode="eval")
+            for node in post_order(tree):
+                if not isinstance(node, ast.BinOp):
+                    continue
+                if not isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Pow)):
+                    continue
+                left = value_of(node.left)
+                if not isinstance(left, MatrixBase):
+                    continue
+                if isinstance(node.op, ast.Pow):
+                    if left.rows != left.cols:
+                        return _non_square_error(left)
+                    continue
+                right = value_of(node.right)
+                if not isinstance(right, MatrixBase):
+                    continue
+                if isinstance(node.op, ast.Mult):
+                    if left.cols != right.rows:
+                        return _shape_error(left, right, _MUL_RULE)
+                elif left.shape != right.shape:
+                    return _shape_error(left, right, _ADD_RULE)
+        except Exception:
+            return None
+        return None
 
     # トークンから式文字列に変換。symbol の位置には検証済みの名前だけを出す。
     def tokens_to_expr(self):
