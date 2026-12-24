@@ -260,6 +260,12 @@ function renderResultItem(tokens, item, matricesContainer, options = {}) {
       appendLabeledMatrix(body, "J", item.J, "J", matricesContainer, item.JLatex, tokenManager);
       break;
 
+    case "diag":
+      appendEquation(body, tokens, { symbolNames: options.symbolNames });
+      appendLabeledMatrix(body, "P", item.P, "P", matricesContainer, item.PLatex, tokenManager);
+      appendLabeledMatrix(body, "D", item.D, "D", matricesContainer, item.DLatex, tokenManager);
+      break;
+
     default:
       body.appendChild(createTextDiv(`${exprStr} は不明な結果形式 (${item.type})`));
       break;

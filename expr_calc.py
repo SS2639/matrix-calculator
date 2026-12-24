@@ -30,7 +30,7 @@ _SYMBOL_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,31}$")
 _NUMERIC_NAME_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
 _RESERVED_SYMBOL_NAMES = frozenset({
     "Matrix", "rref", "det", "inv", "t", "H", "tr", "eig", "QR", "jord",
-    "norm", "LU", "SVD", "rank", "solve", "charpoly",
+    "norm", "LU", "SVD", "rank", "solve", "charpoly", "diag",
     "sqrt", "exp", "log", "abs",
     "sin", "cos", "tan", "asin", "acos", "atan",
     "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
@@ -116,6 +116,21 @@ def _charpoly(M):
             "この演算は正方行列でのみ実行できます", code="NON_SQUARE_MATRIX"
         )
     return M.charpoly(Symbol("λ")).as_expr().expand()
+
+
+def _diagonalize(M):
+    """A = P D P⁻¹ となる P と D を返す。"""
+    if not isinstance(M, MatrixBase) or M.rows != M.cols:
+        raise CalcInputError(
+            "この演算は正方行列でのみ実行できます", code="NON_SQUARE_MATRIX"
+        )
+    try:
+        P, D = M.diagonalize()
+    except Exception as e:
+        raise CalcInputError(
+            "この行列は対角化できません", code="NOT_DIAGONALIZABLE"
+        ) from e
+    return {"__diag__": True, "P": P.applyfunc(simplify), "D": D.applyfunc(simplify)}
 
 
 def _solve_augmented(aug):
@@ -484,6 +499,7 @@ class MatrixCalculator:
             "rank": lambda M: Integer(M.rank()),
             "solve": _solve_augmented,
             "charpoly": _charpoly,
+            "diag": _diagonalize,
             "inv": lambda M: M.inv(),
             "t": lambda M: M.T,
             "H": lambda M: M.H,
@@ -782,6 +798,13 @@ class MatrixCalculator:
                     "P": p_values,
                     "PLatex": p_latex,
                 }
+
+            # 対角化
+            elif "__diag__" in elem:
+                return self._component_payload("diag", (
+                    ("P", elem["P"]),
+                    ("D", elem["D"]),
+                ))
 
             # ジョルダン分解
             elif "P" in elem and "J" in elem:
