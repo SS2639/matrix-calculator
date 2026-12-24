@@ -1,3 +1,4 @@
+import pytest
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -98,6 +99,7 @@ def test_matrix_panel_has_three_rows_in_order():
     assert [[b["op"] for b in row] for row in rows] == ROWS
 
 
+@pytest.mark.keep
 def test_classes_unchanged():
     for row in panels()["matrix"]:
         for b in row:

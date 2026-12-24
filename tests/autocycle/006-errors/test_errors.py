@@ -1,3 +1,4 @@
+import pytest
 from expr_calc import MatrixCalculator
 
 NON_SQUARE = [["1", "2", "3"], ["4", "5", "6"]]
@@ -38,13 +39,13 @@ def power2(cells):
 def assert_non_square(r):
     assert r["type"] == "error", r
     assert r["code"] == "NON_SQUARE_MATRIX", r
-    assert r["message"] == "この演算は正方行列でのみ実行できます"
+    assert r["message"].startswith("この演算は正方行列でのみ実行できます")  # 011 で形を添える
 
 
 def assert_shape(r):
     assert r["type"] == "error", r
     assert r["code"] == "MATRIX_SHAPE_ERROR", r
-    assert r["message"] == "行列サイズが一致しないため計算できません"
+    assert r["message"].startswith("行列サイズが一致しないため計算できません")  # 011 で形を添える
 
 
 def test_det_non_square():
@@ -68,6 +69,7 @@ def test_mul_shape_mismatch():
     assert_shape(binary("*", SQUARE, [["1"], ["2"], ["3"]]))
 
 
+@pytest.mark.keep
 def test_square_det_still_works():
     r = unary("det", SQUARE, "operation-func")
     assert r["type"] != "error", r

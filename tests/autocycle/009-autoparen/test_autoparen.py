@@ -54,11 +54,13 @@ def test_analysis_func_adds_paren():
     assert out == {"tokens": [["solve", "analysis-func"], ["(", "paren"]], "cursor": 2}
 
 
+@pytest.mark.keep
 def test_binary_op_unchanged():
     out = run_js("const tm = make(); tm.insertFromPad('+', 'binary-op'); const out = dump(tm);")
     assert out == {"tokens": [["+", "binary-op"]], "cursor": 1}
 
 
+@pytest.mark.keep
 def test_paren_button_unchanged():
     out = run_js("const tm = make(); tm.insertFromPad('(', 'paren'); const out = dump(tm);")
     assert out == {"tokens": [["(", "paren"]], "cursor": 1}
