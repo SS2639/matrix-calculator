@@ -75,6 +75,14 @@ export function createVariableField({ container }) {
   renderErrors();
 
   return {
+    getText: () => input.value,
+    setText(text) {
+      input.value = String(text ?? "");
+      renderErrors();
+    },
+    onChange(handler) {
+      input.addEventListener("input", handler);
+    },
     buildSymbols() {
       const symbols = {};
       for (const item of classifyAll()) {

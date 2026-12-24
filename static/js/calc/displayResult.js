@@ -343,6 +343,8 @@ function renderResultItem(tokens, item, matricesContainer, options = {}) {
 
 export function displayResult(tokensData, result, matricesContainer, resultLog, options = {}) {
   const item = renderResultItem(tokensData, result, matricesContainer, options);
+  // 保存用に、描いたときの式と結果を持たせておく
+  item.persistData = { tokens: tokensData, result };
   const firstResultGroup = resultLog.querySelector(".result-group");
   if (firstResultGroup) {
     resultLog.insertBefore(item, firstResultGroup);

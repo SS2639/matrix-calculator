@@ -3,6 +3,8 @@ import { TokenManager } from './expr/tokenManager.js';
 import { createCalcRunner } from './calc/calcRunner.js';
 import { initHelp } from './help.js';
 import { createVariableField } from './workspace/variableField.js';
+import { loadState, saveState } from './workspace/persist.js';
+import { displayResult } from './calc/displayResult.js';
 
 const tokenManager = new TokenManager('.expression-bar');
 
@@ -24,8 +26,89 @@ const variableField = createVariableField({
   container: document.querySelector('.variable-panel'),
 });
 
+function getStorage() {
+  try {
+    return window.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function collectState() {
+  const matrices = Array.from(
+    matricesContainer?.querySelectorAll('.matrix-group') ?? []
+  ).map((group) => ({
+    name: group.querySelector('.matrix-name')?.value ?? '',
+    values: Array.from(group.querySelectorAll('table tr')).map((row) =>
+      Array.from(row.cells).map((cell) => cell.querySelector('input')?.value ?? '')
+    ),
+  }));
+  const results = Array.from(document.querySelectorAll('.result-log > .result-group'))
+    .map((el) => el.persistData)
+    .filter(Boolean)
+    .map(({ tokens, result }) => ({ tokens, result }));
+  return { version: 1, matrices, variables: variableField.getText(), results };
+}
+
+let saveEnabled = false;
+let saveTimer = null;
+function scheduleSave() {
+  if (!saveEnabled) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const storage = getStorage();
+    if (storage) saveState(storage, collectState());
+  }, 200);
+}
+
+function restoreState(saved) {
+  variableField.setText(saved.variables);
+  matricesContainer.replaceChildren();
+  saved.matrices.forEach((m) => {
+    matricesContainer.append(renderGroup(m.values, false, m.name, { tokenManager }));
+  });
+  const resultLogEl = document.querySelector('.result-log');
+  if (!resultLogEl) return;
+  const symbolNames = Object.keys(variableField.buildSymbols());
+  for (const item of [...saved.results].reverse()) {
+    try {
+      displayResult(item.tokens, item.result, matricesContainer, resultLogEl, {
+        resolveMatrixNameById: readMatrixName,
+        tokenManager,
+        symbolNames,
+      });
+    } catch (err) {
+      console.warn('保存した結果を描き直せませんでした', err);
+    }
+  }
+}
+
 window.addEventListener('DOMContentLoaded', () => {
-  addMatrixBtn?.click();
+  const storage = getStorage();
+  const saved = storage && matricesContainer ? loadState(storage) : null;
+  if (saved) {
+    try {
+      restoreState(saved);
+    } catch (err) {
+      console.warn('保存した内容を戻せませんでした', err);
+    }
+  } else {
+    addMatrixBtn?.click();
+  }
+
+  if (matricesContainer) {
+    ['input', 'change', 'click'].forEach((type) =>
+      matricesContainer.addEventListener(type, scheduleSave)
+    );
+    new MutationObserver(scheduleSave).observe(matricesContainer, {
+      childList: true,
+    });
+  }
+  variableField.onChange(scheduleSave);
+  const logEl = document.querySelector('.result-log');
+  if (logEl) new MutationObserver(scheduleSave).observe(logEl, { childList: true });
+  saveEnabled = true;
+  scheduleSave();
 });
 
 if (addMatrixBtn && matricesContainer) {
