@@ -30,7 +30,7 @@ _SYMBOL_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,31}$")
 _NUMERIC_NAME_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
 _RESERVED_SYMBOL_NAMES = frozenset({
     "Matrix", "rref", "det", "inv", "t", "H", "tr", "eig", "QR", "jord",
-    "norm", "LU", "SVD",
+    "norm", "LU", "SVD", "rank",
     "sqrt", "exp", "log", "abs",
     "sin", "cos", "tan", "asin", "acos", "atan",
     "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
@@ -455,6 +455,7 @@ class MatrixCalculator:
             "Matrix": Matrix,
             "rref": lambda M: M.rref()[0],
             "det": lambda M: M.det(),
+            "rank": lambda M: Integer(M.rank()),
             "inv": lambda M: M.inv(),
             "t": lambda M: M.T,
             "H": lambda M: M.H,

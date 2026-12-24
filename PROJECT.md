@@ -10,7 +10,7 @@
 
 予約されるのは、評価環境の関数・定数、Python のキーワード、`__` で始まる名前です。
 
-`Matrix` `rref` `det` `inv` `t` `H` `tr` `eig` `QR` `jord` `norm` `LU` `SVD` `sqrt` `exp` `log` `abs` `sin` `cos` `tan` `asin` `acos` `atan` `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` `pi` `E` `i` `Integer` `Float` `Rational`
+`Matrix` `rref` `det` `rank` `inv` `t` `H` `tr` `eig` `QR` `jord` `norm` `LU` `SVD` `sqrt` `exp` `log` `abs` `sin` `cos` `tan` `asin` `acos` `atan` `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` `pi` `E` `i` `Integer` `Float` `Rational`
 
 欄の下に出す文言:
 
