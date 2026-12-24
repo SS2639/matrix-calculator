@@ -179,6 +179,97 @@ function appendLabeledMatrix(body, label, matrix, matrixName, appendTarget, late
   body.appendChild(createMatrixBlock(matrix, matrixName, appendTarget, latex, tokenManager));
 }
 
+function texText(text) {
+  return `\\text{${text}}`;
+}
+
+/** コピー用の LaTeX 文字列を作る（DOM を使わない）。エラーのときは null。 */
+export function buildResultLatex(tokens, item, symbolNames) {
+  if (!item || item.type === "error") return null;
+  const left = tokensToLatex(tokens, symbolNames) || "";
+  const lab = (label, latex) => `${label} = ${latex ?? ""}`;
+  switch (item.type) {
+    case "scalar":
+      return `${left} = ${typeof item.latex === "string" && item.latex !== "" ? item.latex : String(item.value ?? "")}`;
+    case "matrix":
+      return `${left} = ${item.latex ?? ""}`;
+    case "solve": {
+      const lines = [left];
+      if (item.status === "unique") {
+        lines.push(lab("x", item.xLatex));
+      } else if (item.status === "infinite") {
+        lines.push(texText(`解は無数にあります（自由変数 ${item.freeCount} 個）`));
+        lines.push(lab("x_{0}", item.particularLatex));
+        (item.basis || []).forEach((_, i) => {
+          lines.push(lab(`v_{${i + 1}}`, (item.basisLatex || [])[i]));
+        });
+      } else {
+        lines.push(texText("解はありません"));
+      }
+      return lines.join("\n");
+    }
+    case "eig": {
+      const lines = [left];
+      const eig = Array.isArray(item.eigenvaluesLatex)
+        ? item.eigenvaluesLatex.join(", ")
+        : (item.eigenvalues || []).join(", ");
+      lines.push(`\\text{固有値: } ${eig}`);
+      lines.push(lab("P", item.PLatex));
+      return lines.join("\n");
+    }
+    case "QR":
+      return [left, lab("Q", item.QLatex), lab("R", item.RLatex)].join("\n");
+    case "LU":
+      return [left, lab("L", item.LLatex), lab("U", item.ULatex)].join("\n");
+    case "SVD":
+      return [left, lab("U", item.ULatex), lab("\\Sigma", item.SLatex), lab("V", item.VLatex)].join("\n");
+    case "jord":
+      return [left, lab("P", item.PLatex), lab("J", item.JLatex)].join("\n");
+    case "diag":
+      return [left, lab("P", item.PLatex), lab("D", item.DLatex)].join("\n");
+    case "basis": {
+      const lines = [left];
+      const kindLabel = item.kind === "null" ? "零空間" : "列空間";
+      if (!item.dim) {
+        lines.push(texText(`${kindLabel}の基底：{0}（次元 0）`));
+      } else {
+        lines.push(texText(`${kindLabel}の基底（次元 ${item.dim}）`));
+        (item.vectors || []).forEach((_, i) => {
+          lines.push(lab(`v_{${i + 1}}`, (item.vectorsLatex || [])[i]));
+        });
+      }
+      return lines.join("\n");
+    }
+    default:
+      return null;
+  }
+}
+
+function createCopyLatexButton(tokens, item, symbolNames) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "icon-btn copy-latex-btn";
+  btn.setAttribute("aria-label", "LaTeX をコピー");
+  btn.title = "LaTeX をコピー";
+  btn.textContent = "TeX";
+  let timer = null;
+  const flash = (text) => {
+    btn.textContent = text;
+    clearTimeout(timer);
+    timer = setTimeout(() => { btn.textContent = "TeX"; }, 1500);
+  };
+  btn.addEventListener("click", async () => {
+    const text = buildResultLatex(tokens, item, symbolNames);
+    try {
+      await navigator.clipboard.writeText(text ?? "");
+      flash("コピーしました");
+    } catch {
+      flash("コピーできません");
+    }
+  });
+  return btn;
+}
+
 function renderResultItem(tokens, item, matricesContainer, options = {}) {
   const { resolveMatrixNameById, tokenManager } = options;
   const resultGroup = document.createElement("div");
@@ -300,6 +391,9 @@ function renderResultItem(tokens, item, matricesContainer, options = {}) {
   deleteBtn.addEventListener("click", () => {
     resultGroup.remove();
   });
+  if (item.type !== "error") {
+    toolbar.appendChild(createCopyLatexButton(tokens, item, options.symbolNames));
+  }
   toolbar.appendChild(deleteBtn);
 
   resultGroup.appendChild(body);
