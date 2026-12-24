@@ -130,6 +130,17 @@ function appendEquation(body, tokens, options = {}) {
   body.appendChild(row);
 }
 
+/** エラー行: 式は KaTeX、「→」とメッセージ・[コード] は文字で出す。 */
+function appendErrorRow(body, tokens, item, resolveMatrixNameById, symbolNames) {
+  const message = formatErrorMessageWithMatrixName(item.message, item.matrixId, resolveMatrixNameById);
+  appendEquation(body, tokens, {
+    suffix: "→",
+    rightLatex: null,
+    rightFallback: `${message}${item.code ? ` [${item.code}]` : ""}`,
+    symbolNames,
+  });
+}
+
 /**
  * 表示用行列ブロック。スクロールの外に「追加」を置く。
  * コピー元は描画前の values。latex や DOM の文字は読まない。
@@ -211,12 +222,7 @@ function renderResultItem(tokens, item, matricesContainer, options = {}) {
 
     case "error":
       resultGroup.classList.add("error");
-      appendEquation(body, tokens, {
-        suffix: "→",
-        rightLatex: null,
-        rightFallback: `${formatErrorMessageWithMatrixName(item.message, item.matrixId, resolveMatrixNameById)}${item.code ? ` [${item.code}]` : ""}`,
-        symbolNames: options.symbolNames,
-      });
+      appendErrorRow(body, tokens, item, resolveMatrixNameById, options.symbolNames);
       break;
 
     case "eig":
