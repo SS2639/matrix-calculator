@@ -13,4 +13,3 @@ __pycache__/
 .coverage
 .report.xml
 .hidden_tests/
-autocycle/runs/
