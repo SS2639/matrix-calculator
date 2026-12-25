@@ -90,7 +90,7 @@ def replace_block(text, kind, comment, lines, rel):
     begin, end = _marks(kind, comment)
     pat = re.compile(
         r"(?P<b>^[ \t]*" + re.escape(begin) + r"[ \t]*\r?\n)(?P<body>.*?)(?P<e>^[ \t]*"
-        + re.escape(end) + r"[ \t]*$)",
+        + re.escape(end) + r"[ \t]*(?=\r?$))",
         re.S | re.M,
     )
     m = pat.search(text)
