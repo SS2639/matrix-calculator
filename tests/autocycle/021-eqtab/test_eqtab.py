@@ -206,7 +206,9 @@ def test_eqtab_tab_order_and_label():
 def test_eqtab_solve_moved():
     panels = pad().panels
     assert "equation" in panels
-    assert panels["equation"]["ops"] == ["solve"]
+    # 024・025 で lsq・gauss が solve のあとに足される
+    ops = panels["equation"]["ops"]
+    assert ops[0] == "solve" and set(ops) <= {"solve", "lsq", "gauss"}
     assert "solve" not in panels["matrix"]["ops"]
 
 

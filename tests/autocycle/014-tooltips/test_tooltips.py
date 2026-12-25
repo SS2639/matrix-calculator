@@ -67,4 +67,5 @@ def test_every_function_button_has_title():
 
 @pytest.mark.keep
 def test_button_count_unchanged():
-    assert len(buttons()) == 49
+    # 024・025 で方程式タブに lsq・gauss が足される（それ以外の 49 個は変えない）
+    assert len([b for b in buttons() if b["op"] not in ("lsq", "gauss")]) == 49

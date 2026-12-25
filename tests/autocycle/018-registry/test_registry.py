@@ -141,5 +141,6 @@ def test_generated_files_in_sync():
 @pytest.mark.keep
 def test_button_count_and_titles_unchanged():
     btns = [b for tab in panels().values() for b in tab]
-    assert len(btns) == 49
+    # 024・025 で方程式タブに lsq・gauss が足される（それ以外の 49 個は変えない）
+    assert len([b for b in btns if b["name"] not in ("lsq", "gauss")]) == 49
     assert next(b for b in btns if b["name"] == "charpoly")["title"] == "特性多項式"
