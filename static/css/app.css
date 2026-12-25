@@ -540,13 +540,17 @@ button:disabled {
 .op-row {
   display: flex;
   flex-direction: row;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: center;
+  max-width: 100%;
 }
 
 /* タブ（.op-tab-btn）は上記で別指定。演算キーのみ共通サイズ */
 .operator-pad button:not(.op-tab-btn) {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  white-space: nowrap;
   width: 60px;
   height: 50px;
   border: 1px solid #777;
