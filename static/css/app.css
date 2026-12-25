@@ -546,6 +546,21 @@ button:disabled {
   max-width: 100%;
 }
 
+.op-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.op-group-title {
+  font-size: 12px;
+  font-weight: bold;
+  color: #555;
+  border-left: 3px solid #7aa7d9;
+  padding-left: 6px;
+}
+
 /* タブ（.op-tab-btn）は上記で別指定。演算キーのみ共通サイズ */
 .operator-pad button:not(.op-tab-btn) {
   flex: 0 0 auto;

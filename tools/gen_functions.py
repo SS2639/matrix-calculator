@@ -37,14 +37,27 @@ def render_index(reg):
     out = []
     for tab, rows in _tabs(reg).items():
         out.append(f'        <div class="operator-tab-panel" data-panel="{e(tab)}" role="tabpanel">')
+        # 小見出し（group）ごとにまとめる。group の無い項目は今までどおり行だけ
+        sections = {}
         for row in sorted(rows):
-            out.append('          <div class="op-row">')
             for f in rows[row]:
-                out.append(
-                    f'            <button type="button" class="op-btn {e(f["cls"])}" '
-                    f'title="{e(f["title"])}" data-op="{e(f["name"])}">{e(f["label"])}</button>'
-                )
-            out.append("          </div>")
+                sections.setdefault(f.get("group"), {}).setdefault(row, []).append(f)
+        for group, grows in sections.items():
+            ind = "          "
+            if group is not None:
+                out.append(f'          <div class="op-group" role="group" aria-label="{e(group)}">')
+                out.append(f'            <div class="op-group-title">{e(group)}</div>')
+                ind = "            "
+            for row in sorted(grows):
+                out.append(f'{ind}<div class="op-row">')
+                for f in grows[row]:
+                    out.append(
+                        f'{ind}  <button type="button" class="op-btn {e(f["cls"])}" '
+                        f'title="{e(f["title"])}" data-op="{e(f["name"])}">{e(f["label"])}</button>'
+                    )
+                out.append(f"{ind}</div>")
+            if group is not None:
+                out.append("          </div>")
         out.append("        </div>")
     return out
 

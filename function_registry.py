@@ -9,11 +9,14 @@ import re
 _NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 
 
-def _f(name, label, tab, row, cls, title, help=None):
-    return {
+def _f(name, label, tab, row, cls, title, help=None, group=None):
+    d = {
         "name": name, "label": label, "tab": tab, "row": row, "cls": cls,
         "title": title, "help": title if help is None else help,
     }
+    if group is not None:
+        d["group"] = group  # 小見出し付きのまとまり（無ければ行だけで並べる）
+    return d
 
 
 _NORM_HELP = "ノルム（各要素の二乗和の平方根）。行列操作とベクトル演算の両方にある"
@@ -39,24 +42,24 @@ FUNCTIONS = [
     _f("acosh", "acosh", "hyperbolic", 1, "operation-func", "逆双曲線余弦"),
     _f("atanh", "atanh", "hyperbolic", 1, "operation-func", "逆双曲線正接"),
     # 行列操作
-    _f("det", "det", "matrix", 0, "operation-func", "行列式", "行列式"),
-    _f("tr", "tr", "matrix", 0, "analysis-func", "トレース（対角成分の和）"),
-    _f("norm", "norm", "matrix", 0, "operation-func", "ノルム（大きさ）", _NORM_HELP),
-    _f("t", "T", "matrix", 0, "operation-func", "転置"),
-    _f("H", "H", "matrix", 0, "operation-func", "共役転置", "エルミート転置（共役転置）"),
-    _f("inv", "inv", "matrix", 0, "operation-func", "逆行列"),
-    _f("LU", "LU", "matrix", 1, "analysis-func", "LU 分解", "LU分解（上三角行列と下三角行列）"),
-    _f("QR", "QR", "matrix", 1, "analysis-func", "QR 分解", "QR分解"),
-    _f("SVD", "SVD", "matrix", 1, "analysis-func", "特異値分解"),
-    _f("jord", "jord", "matrix", 1, "analysis-func", "ジョルダン標準形", "ジョルダン分解"),
-    _f("diag", "diag", "matrix", 1, "analysis-func", "対角化（P と D）"),
-    _f("rref", "rref", "matrix", 2, "analysis-func", "行簡約階段形", "行基本変形の簡約形"),
-    _f("eig", "eig", "matrix", 2, "analysis-func", "固有値と固有ベクトル", "固有値・固有ベクトル"),
-    _f("rank", "rank", "matrix", 2, "analysis-func", "階数"),
+    _f("det", "det", "matrix", 0, "operation-func", "行列式", "行列式", "基本"),
+    _f("tr", "tr", "matrix", 0, "analysis-func", "トレース（対角成分の和）", group="基本"),
+    _f("norm", "norm", "matrix", 0, "operation-func", "ノルム（大きさ）", _NORM_HELP, "基本"),
+    _f("t", "T", "matrix", 0, "operation-func", "転置", group="基本"),
+    _f("H", "H", "matrix", 0, "operation-func", "共役転置", "エルミート転置（共役転置）", "基本"),
+    _f("inv", "inv", "matrix", 0, "operation-func", "逆行列", group="基本"),
+    _f("LU", "LU", "matrix", 1, "analysis-func", "LU 分解", "LU分解（上三角行列と下三角行列）", "分解"),
+    _f("QR", "QR", "matrix", 1, "analysis-func", "QR 分解", "QR分解", "分解"),
+    _f("SVD", "SVD", "matrix", 1, "analysis-func", "特異値分解", group="分解"),
+    _f("jord", "jord", "matrix", 1, "analysis-func", "ジョルダン標準形", "ジョルダン分解", "分解"),
+    _f("diag", "diag", "matrix", 1, "analysis-func", "対角化（P と D）", group="分解"),
+    _f("eig", "eig", "matrix", 2, "analysis-func", "固有値と固有ベクトル", "固有値・固有ベクトル", "固有値"),
     _f("charpoly", "charpoly", "matrix", 2, "analysis-func", "特性多項式",
-       "特性多項式 det(λI − A)"),
-    _f("null", "null", "matrix", 2, "analysis-func", "零空間の基底"),
-    _f("col", "col", "matrix", 2, "analysis-func", "列空間の基底"),
+       "特性多項式 det(λI − A)", "固有値"),
+    _f("rref", "rref", "matrix", 3, "analysis-func", "行簡約階段形", "行基本変形の簡約形", "階数・空間"),
+    _f("rank", "rank", "matrix", 3, "analysis-func", "階数", group="階数・空間"),
+    _f("null", "null", "matrix", 3, "analysis-func", "零空間の基底", group="階数・空間"),
+    _f("col", "col", "matrix", 3, "analysis-func", "列空間の基底", group="階数・空間"),
     _f("solve", "solve", "equation", 0, "analysis-func",
        "連立一次方程式（拡大係数行列 [A | b] を渡す）"),
     # ベクトル演算

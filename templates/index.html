@@ -94,28 +94,42 @@
           </div>
         </div>
         <div class="operator-tab-panel" data-panel="matrix" role="tabpanel">
-          <div class="op-row">
-            <button type="button" class="op-btn operation-func" title="行列式" data-op="det">det</button>
-            <button type="button" class="op-btn analysis-func" title="トレース（対角成分の和）" data-op="tr">tr</button>
-            <button type="button" class="op-btn operation-func" title="ノルム（大きさ）" data-op="norm">norm</button>
-            <button type="button" class="op-btn operation-func" title="転置" data-op="t">T</button>
-            <button type="button" class="op-btn operation-func" title="共役転置" data-op="H">H</button>
-            <button type="button" class="op-btn operation-func" title="逆行列" data-op="inv">inv</button>
+          <div class="op-group" role="group" aria-label="基本">
+            <div class="op-group-title">基本</div>
+            <div class="op-row">
+              <button type="button" class="op-btn operation-func" title="行列式" data-op="det">det</button>
+              <button type="button" class="op-btn analysis-func" title="トレース（対角成分の和）" data-op="tr">tr</button>
+              <button type="button" class="op-btn operation-func" title="ノルム（大きさ）" data-op="norm">norm</button>
+              <button type="button" class="op-btn operation-func" title="転置" data-op="t">T</button>
+              <button type="button" class="op-btn operation-func" title="共役転置" data-op="H">H</button>
+              <button type="button" class="op-btn operation-func" title="逆行列" data-op="inv">inv</button>
+            </div>
           </div>
-          <div class="op-row">
-            <button type="button" class="op-btn analysis-func" title="LU 分解" data-op="LU">LU</button>
-            <button type="button" class="op-btn analysis-func" title="QR 分解" data-op="QR">QR</button>
-            <button type="button" class="op-btn analysis-func" title="特異値分解" data-op="SVD">SVD</button>
-            <button type="button" class="op-btn analysis-func" title="ジョルダン標準形" data-op="jord">jord</button>
-            <button type="button" class="op-btn analysis-func" title="対角化（P と D）" data-op="diag">diag</button>
+          <div class="op-group" role="group" aria-label="分解">
+            <div class="op-group-title">分解</div>
+            <div class="op-row">
+              <button type="button" class="op-btn analysis-func" title="LU 分解" data-op="LU">LU</button>
+              <button type="button" class="op-btn analysis-func" title="QR 分解" data-op="QR">QR</button>
+              <button type="button" class="op-btn analysis-func" title="特異値分解" data-op="SVD">SVD</button>
+              <button type="button" class="op-btn analysis-func" title="ジョルダン標準形" data-op="jord">jord</button>
+              <button type="button" class="op-btn analysis-func" title="対角化（P と D）" data-op="diag">diag</button>
+            </div>
           </div>
-          <div class="op-row">
-            <button type="button" class="op-btn analysis-func" title="行簡約階段形" data-op="rref">rref</button>
-            <button type="button" class="op-btn analysis-func" title="固有値と固有ベクトル" data-op="eig">eig</button>
-            <button type="button" class="op-btn analysis-func" title="階数" data-op="rank">rank</button>
-            <button type="button" class="op-btn analysis-func" title="特性多項式" data-op="charpoly">charpoly</button>
-            <button type="button" class="op-btn analysis-func" title="零空間の基底" data-op="null">null</button>
-            <button type="button" class="op-btn analysis-func" title="列空間の基底" data-op="col">col</button>
+          <div class="op-group" role="group" aria-label="固有値">
+            <div class="op-group-title">固有値</div>
+            <div class="op-row">
+              <button type="button" class="op-btn analysis-func" title="固有値と固有ベクトル" data-op="eig">eig</button>
+              <button type="button" class="op-btn analysis-func" title="特性多項式" data-op="charpoly">charpoly</button>
+            </div>
+          </div>
+          <div class="op-group" role="group" aria-label="階数・空間">
+            <div class="op-group-title">階数・空間</div>
+            <div class="op-row">
+              <button type="button" class="op-btn analysis-func" title="行簡約階段形" data-op="rref">rref</button>
+              <button type="button" class="op-btn analysis-func" title="階数" data-op="rank">rank</button>
+              <button type="button" class="op-btn analysis-func" title="零空間の基底" data-op="null">null</button>
+              <button type="button" class="op-btn analysis-func" title="列空間の基底" data-op="col">col</button>
+            </div>
           </div>
         </div>
         <div class="operator-tab-panel" data-panel="equation" role="tabpanel">

@@ -13,7 +13,7 @@ const RESERVED_SYMBOL_NAMES = new Set([
   "Matrix", "sqrt", "exp", "log", "abs", "sin", "cos", "tan",
   "asin", "acos", "atan", "sinh", "cosh", "tanh", "asinh", "acosh",
   "atanh", "det", "tr", "norm", "t", "H", "inv", "LU",
-  "QR", "SVD", "jord", "diag", "rref", "eig", "rank", "charpoly",
+  "QR", "SVD", "jord", "diag", "eig", "charpoly", "rref", "rank",
   "null", "col", "solve", "grad", "div", "rot", "laplacian", "E",
   "Float", "Integer", "Rational", "cross", "dot", "i", "pi", "False",
   "None", "True", "and", "as", "assert", "async", "await", "break",
