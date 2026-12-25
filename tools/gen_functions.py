@@ -38,10 +38,20 @@ def render_index(reg):
     for tab, rows in _tabs(reg).items():
         out.append(f'        <div class="operator-tab-panel" data-panel="{e(tab)}" role="tabpanel">')
         # 小見出し（group）ごとにまとめる。group の無い項目は今までどおり行だけ
+        # 小見出しの無い項目は、同じ row 番号の小見出しがあればそこへ入れる
+        # （op-row の通し番号が row と一致し続けるように）
+        row_group = {}
+        for row in sorted(rows):
+            for f in rows[row]:
+                if f.get("group") is not None:
+                    row_group.setdefault(row, f["group"])
         sections = {}
         for row in sorted(rows):
             for f in rows[row]:
-                sections.setdefault(f.get("group"), {}).setdefault(row, []).append(f)
+                g = f.get("group")
+                if g is None:
+                    g = row_group.get(row)
+                sections.setdefault(g, {}).setdefault(row, []).append(f)
         for group, grows in sections.items():
             ind = "          "
             if group is not None:
