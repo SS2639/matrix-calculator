@@ -7,19 +7,21 @@ const SYMBOL_NAME_RE = new RegExp(
 );
 const NUMERIC_NAME_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
+// 予約名は function_registry.py から tools/gen_functions.py が書き出す（手で直さない）
 const RESERVED_SYMBOL_NAMES = new Set([
-  "Matrix", "rref", "det", "inv", "t", "H", "tr", "eig", "QR", "jord",
-  "norm", "LU", "SVD", "rank", "solve", "charpoly", "diag", "null", "col",
-  "sqrt", "exp", "log", "abs",
-  "sin", "cos", "tan", "asin", "acos", "atan",
-  "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
-  "pi", "E", "i",
-  "dot", "cross", "grad", "div", "rot", "laplacian",
-  "Integer", "Float", "Rational",
-  "False", "None", "True", "and", "as", "assert", "async", "await", "break",
-  "class", "continue", "def", "del", "elif", "else", "except", "finally", "for",
-  "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not",
-  "or", "pass", "raise", "return", "try", "while", "with", "yield",
+  // BEGIN GENERATED: reserved (tools/gen_functions.py)
+  "Matrix", "sqrt", "exp", "log", "abs", "sin", "cos", "tan",
+  "asin", "acos", "atan", "sinh", "cosh", "tanh", "asinh", "acosh",
+  "atanh", "det", "tr", "norm", "t", "H", "inv", "LU",
+  "QR", "SVD", "jord", "diag", "rref", "eig", "rank", "charpoly",
+  "null", "col", "solve", "grad", "div", "rot", "laplacian", "E",
+  "Float", "Integer", "Rational", "cross", "dot", "i", "pi", "False",
+  "None", "True", "and", "as", "assert", "async", "await", "break",
+  "class", "continue", "def", "del", "elif", "else", "except", "finally",
+  "for", "from", "global", "if", "import", "in", "is", "lambda",
+  "nonlocal", "not", "or", "pass", "raise", "return", "try", "while",
+  "with", "yield",
+  // END GENERATED: reserved
 ]);
 
 const SYMBOL_NAME_NUMERIC_MESSAGE = "独立変数名に数値は使えません";

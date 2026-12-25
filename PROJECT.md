@@ -10,7 +10,11 @@
 
 予約されるのは、評価環境の関数・定数、Python のキーワード、`__` で始まる名前です。
 
-`Matrix` `rref` `det` `rank` `inv` `t` `H` `tr` `eig` `QR` `jord` `norm` `LU` `SVD` `solve` `charpoly` `diag` `null` `col` `sqrt` `exp` `log` `abs` `sin` `cos` `tan` `asin` `acos` `atan` `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` `pi` `E` `i` `Integer` `Float` `Rational`
+関数を足すときは `function_registry.py` に書いて `python tools/gen_functions.py` を実行します（ボタン・予約名・help・下の一覧が書き出されます）。
+
+<!-- BEGIN GENERATED: reserved (tools/gen_functions.py) -->
+`Matrix` `sqrt` `exp` `log` `abs` `sin` `cos` `tan` `asin` `acos` `atan` `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` `det` `tr` `norm` `t` `H` `inv` `LU` `QR` `SVD` `jord` `diag` `rref` `eig` `rank` `charpoly` `null` `col` `solve` `grad` `div` `rot` `laplacian` `E` `Float` `Integer` `Rational` `cross` `dot` `i` `pi`
+<!-- END GENERATED: reserved -->
 
 欄の下に出す文言:
 

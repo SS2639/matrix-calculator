@@ -12,6 +12,8 @@ from sympy.matrices.common import NonInvertibleMatrixError
 from sympy.parsing.sympy_parser import parse_expr, standard_transformations, auto_symbol
 from sympy.printing.latex import LatexPrinter
 
+from function_registry import reserved_names
+
 ALLOWED_NODES = (
     ast.Expression, ast.BinOp, ast.UnaryOp, ast.Call,
     ast.Name, ast.Load, ast.Constant,
@@ -28,17 +30,8 @@ _SAFE_PARSE_GLOBALS = {
 
 _SYMBOL_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,31}$")
 _NUMERIC_NAME_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
-_RESERVED_SYMBOL_NAMES = frozenset({
-    "Matrix", "rref", "det", "inv", "t", "H", "tr", "eig", "QR", "jord",
-    "norm", "LU", "SVD", "rank", "solve", "charpoly", "diag", "null", "col",
-    "sqrt", "exp", "log", "abs",
-    "sin", "cos", "tan", "asin", "acos", "atan",
-    "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
-    "pi", "E", "i",
-    "dot", "cross", "grad", "div", "rot", "laplacian",
-    # parse_expr が数値リテラルをこれらの呼び出しへ書き換える
-    "Integer", "Float", "Rational",
-})
+# 一覧は function_registry.py（Integer/Float/Rational は parse_expr が数値リテラルを書き換える呼び出し）
+_RESERVED_SYMBOL_NAMES = frozenset(reserved_names())
 
 # セルと val、および式バーの関数トークンで使えるスカラー関数・定数。行列関数はここへ入れない。
 _SCALAR_MATH = {
