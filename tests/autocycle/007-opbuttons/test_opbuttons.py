@@ -95,8 +95,11 @@ def matrix_rule_has(prop, value):
 
 
 def test_matrix_panel_has_three_rows_in_order():
-    rows = panels()["matrix"]
-    assert [[b["op"] for b in row] for row in rows] == ROWS
+    # 021（solve を「方程式」タブへ）・022（小見出しで分ける）で並びを意図して変えた。
+    # 並びは features/022-opgroups のテストで確かめ、ここでは 18 個がどこかのタブにあることだけを見る
+    ops = [b["op"] for rows in panels().values() for row in rows for b in row]
+    for op in sum(ROWS, []):
+        assert op in ops, op
 
 
 @pytest.mark.keep
