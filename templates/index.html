@@ -65,89 +65,89 @@
         <!-- BEGIN GENERATED: functions (tools/gen_functions.py) -->
         <div class="operator-tab-panel" data-panel="elementary" role="tabpanel">
           <div class="op-row">
-            <button type="button" class="op-btn operation-func" title="平方根" data-op="sqrt">sqrt</button>
-            <button type="button" class="op-btn operation-func" title="指数関数" data-op="exp">exp</button>
-            <button type="button" class="op-btn operation-func" title="自然対数" data-op="log">log</button>
-            <button type="button" class="op-btn operation-func" title="絶対値" data-op="abs">abs</button>
+            <button type="button" class="op-btn operation-func" title="平方根" data-op="sqrt" data-example="sqrt(M1)" data-returns="数または行列（正方行列は行列の平方根）">sqrt</button>
+            <button type="button" class="op-btn operation-func" title="指数関数" data-op="exp" data-example="exp(M1)" data-returns="数または行列（正方行列は行列指数）">exp</button>
+            <button type="button" class="op-btn operation-func" title="自然対数" data-op="log" data-example="log(M1)" data-returns="数または行列（自然対数）">log</button>
+            <button type="button" class="op-btn operation-func" title="絶対値" data-op="abs" data-example="abs(M1)" data-returns="数または行列（成分ごとの絶対値）">abs</button>
           </div>
           <div class="op-row">
-            <button type="button" class="op-btn operation-func" title="正弦" data-op="sin">sin</button>
-            <button type="button" class="op-btn operation-func" title="余弦" data-op="cos">cos</button>
-            <button type="button" class="op-btn operation-func" title="正接" data-op="tan">tan</button>
+            <button type="button" class="op-btn operation-func" title="正弦" data-op="sin" data-example="sin(M1)" data-returns="数または行列">sin</button>
+            <button type="button" class="op-btn operation-func" title="余弦" data-op="cos" data-example="cos(M1)" data-returns="数または行列">cos</button>
+            <button type="button" class="op-btn operation-func" title="正接" data-op="tan" data-example="tan(M1)" data-returns="数または行列">tan</button>
           </div>
           <div class="op-row">
-            <button type="button" class="op-btn operation-func" title="逆正弦" data-op="asin">asin</button>
-            <button type="button" class="op-btn operation-func" title="逆余弦" data-op="acos">acos</button>
-            <button type="button" class="op-btn operation-func" title="逆正接" data-op="atan">atan</button>
+            <button type="button" class="op-btn operation-func" title="逆正弦" data-op="asin" data-example="asin(M1)" data-returns="数または行列">asin</button>
+            <button type="button" class="op-btn operation-func" title="逆余弦" data-op="acos" data-example="acos(M1)" data-returns="数または行列">acos</button>
+            <button type="button" class="op-btn operation-func" title="逆正接" data-op="atan" data-example="atan(M1)" data-returns="数または行列">atan</button>
           </div>
         </div>
         <div class="operator-tab-panel" data-panel="hyperbolic" role="tabpanel">
           <div class="op-row">
-            <button type="button" class="op-btn operation-func" title="双曲線正弦" data-op="sinh">sinh</button>
-            <button type="button" class="op-btn operation-func" title="双曲線余弦" data-op="cosh">cosh</button>
-            <button type="button" class="op-btn operation-func" title="双曲線正接" data-op="tanh">tanh</button>
+            <button type="button" class="op-btn operation-func" title="双曲線正弦" data-op="sinh" data-example="sinh(M1)" data-returns="数または行列">sinh</button>
+            <button type="button" class="op-btn operation-func" title="双曲線余弦" data-op="cosh" data-example="cosh(M1)" data-returns="数または行列">cosh</button>
+            <button type="button" class="op-btn operation-func" title="双曲線正接" data-op="tanh" data-example="tanh(M1)" data-returns="数または行列">tanh</button>
           </div>
           <div class="op-row">
-            <button type="button" class="op-btn operation-func" title="逆双曲線正弦" data-op="asinh">asinh</button>
-            <button type="button" class="op-btn operation-func" title="逆双曲線余弦" data-op="acosh">acosh</button>
-            <button type="button" class="op-btn operation-func" title="逆双曲線正接" data-op="atanh">atanh</button>
+            <button type="button" class="op-btn operation-func" title="逆双曲線正弦" data-op="asinh" data-example="asinh(M1)" data-returns="数または行列">asinh</button>
+            <button type="button" class="op-btn operation-func" title="逆双曲線余弦" data-op="acosh" data-example="acosh(M1)" data-returns="数または行列">acosh</button>
+            <button type="button" class="op-btn operation-func" title="逆双曲線正接" data-op="atanh" data-example="atanh(M1)" data-returns="数または行列">atanh</button>
           </div>
         </div>
         <div class="operator-tab-panel" data-panel="matrix" role="tabpanel">
           <div class="op-group" role="group" aria-label="基本">
             <div class="op-group-title">基本</div>
             <div class="op-row">
-              <button type="button" class="op-btn operation-func" title="行列式" data-op="det">det</button>
-              <button type="button" class="op-btn analysis-func" title="トレース（対角成分の和）" data-op="tr">tr</button>
-              <button type="button" class="op-btn operation-func" title="ノルム（大きさ）" data-op="norm">norm</button>
-              <button type="button" class="op-btn operation-func" title="転置" data-op="t">T</button>
-              <button type="button" class="op-btn operation-func" title="共役転置" data-op="H">H</button>
-              <button type="button" class="op-btn operation-func" title="逆行列" data-op="inv">inv</button>
+              <button type="button" class="op-btn operation-func" title="行列式" data-op="det" data-example="det(M1)" data-returns="数（正方行列の行列式）">det</button>
+              <button type="button" class="op-btn analysis-func" title="トレース（対角成分の和）" data-op="tr" data-example="tr(M1)" data-returns="数（対角成分の和）">tr</button>
+              <button type="button" class="op-btn operation-func" title="ノルム（大きさ）" data-op="norm" data-example="norm(M1)" data-returns="数（大きさ）">norm</button>
+              <button type="button" class="op-btn operation-func" title="転置" data-op="t" data-example="T(M1)" data-returns="行列（転置した行列）">T</button>
+              <button type="button" class="op-btn operation-func" title="共役転置" data-op="H" data-example="H(M1)" data-returns="行列（共役転置した行列）">H</button>
+              <button type="button" class="op-btn operation-func" title="逆行列" data-op="inv" data-example="inv(M1)" data-returns="行列（逆行列）">inv</button>
             </div>
           </div>
           <div class="op-group" role="group" aria-label="分解">
             <div class="op-group-title">分解</div>
             <div class="op-row">
-              <button type="button" class="op-btn analysis-func" title="LU 分解" data-op="LU">LU</button>
-              <button type="button" class="op-btn analysis-func" title="QR 分解" data-op="QR">QR</button>
-              <button type="button" class="op-btn analysis-func" title="特異値分解" data-op="SVD">SVD</button>
-              <button type="button" class="op-btn analysis-func" title="ジョルダン標準形" data-op="jord">jord</button>
-              <button type="button" class="op-btn analysis-func" title="対角化（P と D）" data-op="diag">diag</button>
+              <button type="button" class="op-btn analysis-func" title="LU 分解" data-op="LU" data-example="LU(M1)" data-returns="行列の組（L と U）">LU</button>
+              <button type="button" class="op-btn analysis-func" title="QR 分解" data-op="QR" data-example="QR(M1)" data-returns="行列の組（Q と R）">QR</button>
+              <button type="button" class="op-btn analysis-func" title="特異値分解" data-op="SVD" data-example="SVD(M1)" data-returns="行列の組（U・Σ・V）">SVD</button>
+              <button type="button" class="op-btn analysis-func" title="ジョルダン標準形" data-op="jord" data-example="jord(M1)" data-returns="行列の組（P と J）">jord</button>
+              <button type="button" class="op-btn analysis-func" title="対角化（P と D）" data-op="diag" data-example="diag(M1)" data-returns="行列の組（P と D）">diag</button>
             </div>
           </div>
           <div class="op-group" role="group" aria-label="固有値">
             <div class="op-group-title">固有値</div>
             <div class="op-row">
-              <button type="button" class="op-btn analysis-func" title="固有値と固有ベクトル" data-op="eig">eig</button>
-              <button type="button" class="op-btn analysis-func" title="特性多項式" data-op="charpoly">charpoly</button>
+              <button type="button" class="op-btn analysis-func" title="固有値と固有ベクトル" data-op="eig" data-example="eig(M1)" data-returns="固有値と固有ベクトルの一覧">eig</button>
+              <button type="button" class="op-btn analysis-func" title="特性多項式" data-op="charpoly" data-example="charpoly(M1)" data-returns="式（特性多項式。固有値を求める元）">charpoly</button>
             </div>
           </div>
           <div class="op-group" role="group" aria-label="階数・空間">
             <div class="op-group-title">階数・空間</div>
             <div class="op-row">
-              <button type="button" class="op-btn analysis-func" title="行簡約階段形" data-op="rref">rref</button>
-              <button type="button" class="op-btn analysis-func" title="階数" data-op="rank">rank</button>
-              <button type="button" class="op-btn analysis-func" title="零空間の基底" data-op="null">null</button>
-              <button type="button" class="op-btn analysis-func" title="列空間の基底" data-op="col">col</button>
+              <button type="button" class="op-btn analysis-func" title="行簡約階段形" data-op="rref" data-example="rref(M1)" data-returns="行列（行簡約階段形）">rref</button>
+              <button type="button" class="op-btn analysis-func" title="階数" data-op="rank" data-example="rank(M1)" data-returns="数（階数）">rank</button>
+              <button type="button" class="op-btn analysis-func" title="零空間の基底" data-op="null" data-example="null(M1)" data-returns="ベクトルの組（零空間の基底）">null</button>
+              <button type="button" class="op-btn analysis-func" title="列空間の基底" data-op="col" data-example="col(M1)" data-returns="ベクトルの組（列空間の基底）">col</button>
             </div>
           </div>
         </div>
         <div class="operator-tab-panel" data-panel="equation" role="tabpanel">
           <div class="op-row">
-            <button type="button" class="op-btn analysis-func" title="連立一次方程式（拡大係数行列 [A | b] を渡す）" data-op="solve">solve</button>
+            <button type="button" class="op-btn analysis-func" title="連立一次方程式（拡大係数行列 [A | b] を渡す）" data-op="solve" data-example="solve(M1)" data-returns="解（一意解・無数の解・解なしのいずれか）">solve</button>
           </div>
         </div>
         <div class="operator-tab-panel" data-panel="vector" role="tabpanel">
           <div class="op-row">
-            <button type="button" class="op-btn binary-op" title="内積" data-op="·">·</button>
-            <button type="button" class="op-btn binary-op" title="外積" data-op="×">×</button>
-            <button type="button" class="op-btn operation-func" title="ノルム（大きさ）" data-op="norm">norm</button>
+            <button type="button" class="op-btn binary-op" title="内積" data-op="·" data-example="v · w" data-returns="数（内積）">·</button>
+            <button type="button" class="op-btn binary-op" title="外積" data-op="×" data-example="v × w" data-returns="ベクトル（外積）">×</button>
+            <button type="button" class="op-btn operation-func" title="ノルム（大きさ）" data-op="norm" data-example="norm(M1)" data-returns="数（大きさ）">norm</button>
           </div>
           <div class="op-row">
-            <button type="button" class="op-btn operation-func" title="勾配" data-op="grad">grad</button>
-            <button type="button" class="op-btn operation-func" title="発散" data-op="div">div</button>
-            <button type="button" class="op-btn operation-func" title="回転" data-op="rot">rot</button>
-            <button type="button" class="op-btn operation-func" title="ラプラシアン" data-op="laplacian">laplacian</button>
+            <button type="button" class="op-btn operation-func" title="勾配" data-op="grad" data-example="grad(x*y*z)" data-returns="ベクトル（勾配、長さ 3 の列）">grad</button>
+            <button type="button" class="op-btn operation-func" title="発散" data-op="div" data-example="div(F)" data-returns="数または式（発散）">div</button>
+            <button type="button" class="op-btn operation-func" title="回転" data-op="rot" data-example="rot(F)" data-returns="ベクトル（回転、長さ 3 の列）">rot</button>
+            <button type="button" class="op-btn operation-func" title="ラプラシアン" data-op="laplacian" data-example="laplacian(x^2+y^2)" data-returns="数または式（ラプラシアン）">laplacian</button>
           </div>
         </div>
         <!-- END GENERATED: functions -->

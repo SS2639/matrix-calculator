@@ -2,6 +2,7 @@ import { readMatrixName, renderGroup } from './workspace/matrixGroup.js';
 import { TokenManager } from './expr/tokenManager.js';
 import { createCalcRunner } from './calc/calcRunner.js';
 import { initHelp } from './help.js';
+import { initHelpCard } from './helpCard.js';
 import { createVariableField } from './workspace/variableField.js';
 import { loadState, saveState } from './workspace/persist.js';
 import { displayResult } from './calc/displayResult.js';
@@ -185,6 +186,7 @@ function setCalcButtonsStopMode(isStopMode) {
 initOperatorTabs();
 initOperatorPad();
 initHelp();
+initHelpCard();
 
 const resultLog = document.querySelector('.result-log');
 const calcRunner = createCalcRunner({

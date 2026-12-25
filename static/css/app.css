@@ -947,3 +947,34 @@ body {
   padding: 4px 8px;
   text-align: left;
 }
+
+/* 関数ボタンの説明カード */
+.help-card {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  max-width: 260px;
+  padding: 8px 10px;
+  background: #fff;
+  color: #222;
+  border: 1px solid #999;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  font-family: sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.help-card[hidden] {
+  display: none;
+}
+.help-card-title {
+  font-weight: bold;
+}
+.help-card-example code {
+  background: #f1f1f1;
+  padding: 0 4px;
+  border-radius: 3px;
+}

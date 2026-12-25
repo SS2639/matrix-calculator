@@ -61,9 +61,14 @@ def render_index(reg):
             for row in sorted(grows):
                 out.append(f'{ind}<div class="op-row">')
                 for f in grows[row]:
+                    extra = ""
+                    if f.get("example"):
+                        extra += f' data-example="{e(f["example"])}"'
+                    if f.get("returns"):
+                        extra += f' data-returns="{e(f["returns"])}"'
                     out.append(
                         f'{ind}  <button type="button" class="op-btn {e(f["cls"])}" '
-                        f'title="{e(f["title"])}" data-op="{e(f["name"])}">{e(f["label"])}</button>'
+                        f'title="{e(f["title"])}" data-op="{e(f["name"])}"{extra}>{e(f["label"])}</button>'
                     )
                 out.append(f"{ind}</div>")
             if group is not None:

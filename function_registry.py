@@ -9,11 +9,58 @@ import re
 _NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 
 
+# 名前 -> (式バーでの使い方の例, 何が返るか)。説明カードに出る
+_EXAMPLES = {
+    "sqrt": ("sqrt(M1)", "数または行列（正方行列は行列の平方根）"),
+    "exp": ("exp(M1)", "数または行列（正方行列は行列指数）"),
+    "log": ("log(M1)", "数または行列（自然対数）"),
+    "abs": ("abs(M1)", "数または行列（成分ごとの絶対値）"),
+    "sin": ("sin(M1)", "数または行列"),
+    "cos": ("cos(M1)", "数または行列"),
+    "tan": ("tan(M1)", "数または行列"),
+    "asin": ("asin(M1)", "数または行列"),
+    "acos": ("acos(M1)", "数または行列"),
+    "atan": ("atan(M1)", "数または行列"),
+    "sinh": ("sinh(M1)", "数または行列"),
+    "cosh": ("cosh(M1)", "数または行列"),
+    "tanh": ("tanh(M1)", "数または行列"),
+    "asinh": ("asinh(M1)", "数または行列"),
+    "acosh": ("acosh(M1)", "数または行列"),
+    "atanh": ("atanh(M1)", "数または行列"),
+    "det": ("det(M1)", "数（正方行列の行列式）"),
+    "tr": ("tr(M1)", "数（対角成分の和）"),
+    "norm": ("norm(M1)", "数（大きさ）"),
+    "t": ("T(M1)", "行列（転置した行列）"),
+    "H": ("H(M1)", "行列（共役転置した行列）"),
+    "inv": ("inv(M1)", "行列（逆行列）"),
+    "LU": ("LU(M1)", "行列の組（L と U）"),
+    "QR": ("QR(M1)", "行列の組（Q と R）"),
+    "SVD": ("SVD(M1)", "行列の組（U・Σ・V）"),
+    "jord": ("jord(M1)", "行列の組（P と J）"),
+    "diag": ("diag(M1)", "行列の組（P と D）"),
+    "eig": ("eig(M1)", "固有値と固有ベクトルの一覧"),
+    "charpoly": ("charpoly(M1)", "式（特性多項式。固有値を求める元）"),
+    "rref": ("rref(M1)", "行列（行簡約階段形）"),
+    "rank": ("rank(M1)", "数（階数）"),
+    "null": ("null(M1)", "ベクトルの組（零空間の基底）"),
+    "col": ("col(M1)", "ベクトルの組（列空間の基底）"),
+    "solve": ("solve(M1)", "解（一意解・無数の解・解なしのいずれか）"),
+    "·": ("v · w", "数（内積）"),
+    "×": ("v × w", "ベクトル（外積）"),
+    "grad": ("grad(x*y*z)", "ベクトル（勾配、長さ 3 の列）"),
+    "div": ("div(F)", "数または式（発散）"),
+    "rot": ("rot(F)", "ベクトル（回転、長さ 3 の列）"),
+    "laplacian": ("laplacian(x^2+y^2)", "数または式（ラプラシアン）"),
+}
+
+
 def _f(name, label, tab, row, cls, title, help=None, group=None):
     d = {
         "name": name, "label": label, "tab": tab, "row": row, "cls": cls,
         "title": title, "help": title if help is None else help,
     }
+    if name in _EXAMPLES:
+        d["example"], d["returns"] = _EXAMPLES[name]
     if group is not None:
         d["group"] = group  # 小見出し付きのまとまり（無ければ行だけで並べる）
     return d
