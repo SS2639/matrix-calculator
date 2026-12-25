@@ -290,6 +290,7 @@ RESULT_KINDS = {
     "LU": _fmt_components("LU", ("L", "U")),
     "SVD": _fmt_components("SVD", ("U", "S", "V")),
     "solve": lambda calc, parts: calc._solve_payload(parts),
+    "lsq": lambda calc, parts: calc._lsq_payload(parts),
     "basis": _fmt_basis,
 }
 
@@ -346,6 +347,24 @@ def _solve_augmented(aug):
         return StructuredResult("solve", {"status": "unique", "x": particular})
     basis = aug[:, :n].nullspace()
     return StructuredResult("solve", {"status": "infinite", "particular": particular, "basis": basis})
+
+
+def _lsq_augmented(aug):
+    """拡大係数行列 [A | b] の最小二乗解。正規方程式 AᵀA x = Aᵀb を解く。"""
+    if not isinstance(aug, MatrixBase) or aug.cols < 2:
+        raise CalcInputError("拡大係数行列（2列以上）を入力してください", code="SOLVE_SHAPE")
+    n = aug.cols - 1
+    A = aug[:, :n]
+    b = aug[:, n:]
+    normal = (A.T * A).row_join(A.T * b)
+    sol = _solve_augmented(normal).parts
+    x0 = sol["x"] if sol["status"] == "unique" else sol["particular"]
+    diff = A * x0 - b
+    residual = simplify(sum((c ** 2 for c in diff), Integer(0)))
+    parts = dict(sol)
+    parts["normal"] = normal
+    parts["residual"] = residual
+    return StructuredResult("lsq", parts)
 
 
 # 式に混入しがちな全角演算子・記号を半角に統一（ast.parse 用）
@@ -761,6 +780,7 @@ class MatrixCalculator:
             "det": lambda M: _sq(M).det(),
             "rank": lambda M: Integer(M.rank()),
             "solve": _solve_augmented,
+            "lsq": _lsq_augmented,
             "charpoly": _charpoly,
             "diag": _diagonalize,
             "null": _null_basis,
@@ -1036,6 +1056,16 @@ class MatrixCalculator:
             "basisLatex": [b[1] for b in basis],
             "freeCount": len(basis),
         }
+
+    def _lsq_payload(self, elem):
+        out = self._solve_payload(elem)
+        out["type"] = "lsq"
+        n_values, n_latex = self._matrix_parts(elem["normal"])
+        out["normal"] = n_values
+        out["normalLatex"] = n_latex
+        out["residual"] = self._to_user_str(elem["residual"])
+        out["residualLatex"] = self._latex_of(elem["residual"])
+        return out
 
     # 結果を typeごとに整理
     def _process_result(self, elem):

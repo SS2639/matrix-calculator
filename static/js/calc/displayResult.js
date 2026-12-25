@@ -249,6 +249,21 @@ function renderResultItem(tokens, item, matricesContainer, options = {}) {
       }
       break;
 
+    case "lsq":
+      appendEquation(body, tokens, { suffix: "=", symbolNames: options.symbolNames });
+      if (item.status === "infinite") {
+        body.appendChild(createTextDiv(`最小二乗解は無数にあります（自由変数 ${item.freeCount} 個）`));
+        appendLabeledMatrix(body, "x₀", item.particular, "x0", matricesContainer, item.particularLatex, tokenManager);
+        (item.basis || []).forEach((vec, i) => {
+          appendLabeledMatrix(body, `v${i + 1}`, vec, `v${i + 1}`, matricesContainer, (item.basisLatex || [])[i], tokenManager);
+        });
+      } else {
+        appendLabeledMatrix(body, "x", item.x, "x", matricesContainer, item.xLatex, tokenManager);
+      }
+      appendLabeledMatrix(body, "正規方程式 [AᵀA | Aᵀb]", item.normal, "N", matricesContainer, item.normalLatex, tokenManager);
+      body.appendChild(createTextDiv(`残差の二乗和: ${item.residual}`));
+      break;
+
     case "error":
       resultGroup.classList.add("error");
       appendErrorRow(body, tokens, item, resolveMatrixNameById, options.symbolNames, item.code);
@@ -376,6 +391,21 @@ export function buildResultLatex(tokens, item, symbolNames) {
       } else {
         lines.push(texText("解はありません"));
       }
+      return lines.join("\n");
+    }
+    case "lsq": {
+      const lines = [left];
+      if (item.status === "infinite") {
+        lines.push(texText(`最小二乗解は無数にあります（自由変数 ${item.freeCount} 個）`));
+        lines.push(lab("x_{0}", item.particularLatex));
+        (item.basis || []).forEach((_, i) => {
+          lines.push(lab(`v_{${i + 1}}`, (item.basisLatex || [])[i]));
+        });
+      } else {
+        lines.push(lab("x", item.xLatex));
+      }
+      lines.push(lab("[A^{T}A \\mid A^{T}b]", item.normalLatex));
+      lines.push(lab(texText("残差の二乗和"), item.residualLatex));
       return lines.join("\n");
     }
     case "eig": {
