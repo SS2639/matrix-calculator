@@ -1,6 +1,7 @@
 import ast
 import keyword
 import re
+from dataclasses import dataclass
 
 from sympy import (
     Matrix, diff, simplify, sqrt, exp, log, Abs,
@@ -234,12 +235,63 @@ def _vector_cross(left, right):
     return left.cross(right)
 
 
-def _factor_dict(decompose, keys):
+@dataclass
+class StructuredResult:
+    """種類名（kind）と部品（parts）を持つ計算結果。"""
+    kind: str
+    parts: dict
+
+
+def _factor_dict(kind, decompose, keys):
     def apply(matrix):
         parts = decompose(matrix)
-        return {key: parts[index] for index, key in enumerate(keys)}
+        return StructuredResult(kind, {key: parts[index] for index, key in enumerate(keys)})
 
     return apply
+
+
+def _fmt_components(kind, order):
+    return lambda calc, parts: calc._component_payload(
+        kind, tuple((key, parts[key]) for key in order)
+    )
+
+
+def _fmt_eig(calc, parts):
+    basis_matrix = calc._build_eigenvector_basis_matrix(parts["eigenvectors"])
+    p_values, p_latex = calc._matrix_parts(basis_matrix)
+    return {
+        "type": "eig",
+        "eigenvalues": [calc._to_user_str(ev) for ev in parts["eigenvalues"]],
+        "eigenvaluesLatex": [calc._latex_of(ev) for ev in parts["eigenvalues"]],
+        "multiplicities": parts["multiplicities"],
+        "eigenvectors": [calc._matrix_to_user_str(vec) for vec in parts["eigenvectors"]],
+        "P": p_values,
+        "PLatex": p_latex,
+    }
+
+
+def _fmt_basis(calc, parts):
+    vecs = [calc._matrix_parts(v) for v in parts["vectors"]]
+    return {
+        "type": "basis",
+        "kind": parts["kind"],
+        "dim": len(vecs),
+        "vectors": [p[0] for p in vecs],
+        "vectorsLatex": [p[1] for p in vecs],
+    }
+
+
+# kind → 出力の dict を作る関数 (calculator, parts) -> dict
+RESULT_KINDS = {
+    "QR": _fmt_components("QR", ("Q", "R")),
+    "eig": _fmt_eig,
+    "diag": _fmt_components("diag", ("P", "D")),
+    "jord": _fmt_components("jord", ("J", "P")),
+    "LU": _fmt_components("LU", ("L", "U")),
+    "SVD": _fmt_components("SVD", ("U", "S", "V")),
+    "solve": lambda calc, parts: calc._solve_payload(parts),
+    "basis": _fmt_basis,
+}
 
 
 def _charpoly(M):
@@ -261,14 +313,14 @@ def _diagonalize(M):
         raise CalcInputError(
             "この行列は対角化できません", code="NOT_DIAGONALIZABLE"
         ) from e
-    return {"__diag__": True, "P": P.applyfunc(simplify), "D": D.applyfunc(simplify)}
+    return StructuredResult("diag", {"P": P.applyfunc(simplify), "D": D.applyfunc(simplify)})
 
 
 def _null_basis(M):
     """零空間の基底（列ベクトルのリスト）。"""
     if not isinstance(M, MatrixBase):
         raise CalcInputError(_TYPE_MESSAGE, code="MATRIX_SHAPE_ERROR")
-    return {"__basis__": "null", "vectors": [v.applyfunc(simplify) for v in M.nullspace()]}
+    return StructuredResult("basis", {"kind": "null", "vectors": [v.applyfunc(simplify) for v in M.nullspace()]})
 
 
 def _col_basis(M):
@@ -276,7 +328,7 @@ def _col_basis(M):
     if not isinstance(M, MatrixBase):
         raise CalcInputError(_TYPE_MESSAGE, code="MATRIX_SHAPE_ERROR")
     _, pivots = M.rref()
-    return {"__basis__": "col", "vectors": [M[:, j] for j in pivots]}
+    return StructuredResult("basis", {"kind": "col", "vectors": [M[:, j] for j in pivots]})
 
 
 def _solve_augmented(aug):
@@ -286,14 +338,14 @@ def _solve_augmented(aug):
     n = aug.cols - 1
     reduced, pivots = aug.rref()
     if n in pivots:
-        return {"__solve__": "none"}
+        return StructuredResult("solve", {"status": "none"})
     particular = Matrix.zeros(n, 1)
     for row, col in enumerate(pivots):
         particular[col, 0] = reduced[row, n]
     if len(pivots) == n:
-        return {"__solve__": "unique", "x": particular}
+        return StructuredResult("solve", {"status": "unique", "x": particular})
     basis = aug[:, :n].nullspace()
-    return {"__solve__": "infinite", "particular": particular, "basis": basis}
+    return StructuredResult("solve", {"status": "infinite", "particular": particular, "basis": basis})
 
 
 # 式に混入しがちな全角演算子・記号を半角に統一（ast.parse 用）
@@ -718,17 +770,17 @@ class MatrixCalculator:
             "H": lambda M: M.H,
             "tr": lambda M: _sq(M).trace(),
             "eig": lambda M: (
-                lambda eigvects: {
+                lambda eigvects: StructuredResult("eig", {
                     "eigenvalues": [simplify(ev) for ev, _, _ in eigvects],
                     "multiplicities": [mult for _, mult, _ in eigvects],
                     "eigenvectors": [
                         Matrix.hstack(*[vec.applyfunc(simplify) for vec in vecs])
                         for _, _, vecs in eigvects
                     ]
-                }
+                })
             )(_sq(M).eigenvects()),
-            "QR": _factor_dict(lambda M: M.QRdecomposition(), ("Q", "R")),
-            "jord": _factor_dict(lambda M: _sq(M).jordan_form(),("P", "J")),
+            "QR": _factor_dict("QR", lambda M: M.QRdecomposition(), ("Q", "R")),
+            "jord": _factor_dict("jord", lambda M: _sq(M).jordan_form(), ("P", "J")),
             "norm": lambda M: M.norm(),
             "dot": _vector_dot,
             "cross": _vector_cross,
@@ -736,8 +788,9 @@ class MatrixCalculator:
             "div": self._div,
             "rot": self._rot,
             "laplacian": self._laplacian,
-            "LU": _factor_dict(lambda M: M.LUdecomposition()[:2], ("L", "U")),
+            "LU": _factor_dict("LU", lambda M: M.LUdecomposition()[:2], ("L", "U")),
             "SVD": _factor_dict(
+                "SVD",
                 lambda M: M.singular_value_decomposition(),
                 ("U", "S", "V"),
             ),
@@ -957,6 +1010,8 @@ class MatrixCalculator:
     def _contains_non_finite(self, value):
         if isinstance(value, MatrixBase):
             return any(self._is_non_finite_atom(cell) for cell in value)
+        if isinstance(value, StructuredResult):
+            return self._contains_non_finite(value.parts)
         if isinstance(value, dict):
             return any(self._contains_non_finite(v) for v in value.values())
         if isinstance(value, (list, tuple)):
@@ -964,7 +1019,7 @@ class MatrixCalculator:
         return self._is_non_finite_atom(value)
 
     def _solve_payload(self, elem):
-        status = elem["__solve__"]
+        status = elem["status"]
         if status == "unique":
             x_values, x_latex = self._matrix_parts(elem["x"])
             return {"type": "solve", "status": "unique", "x": x_values, "xLatex": x_latex}
@@ -984,6 +1039,9 @@ class MatrixCalculator:
 
     # 結果を typeごとに整理
     def _process_result(self, elem):
+        return self.format_result(elem)
+
+    def format_result(self, elem):
         if self._contains_non_finite(elem):
             raise CalcInputError("0で割ることはできません", code="DIVISION_BY_ZERO")
 
@@ -996,73 +1054,16 @@ class MatrixCalculator:
                 "latex": latex,
             }
 
-        # 解析系の dict
+        # 種類名つきの結果（分解・solve・基底）
+        elif isinstance(elem, StructuredResult):
+            formatter = RESULT_KINDS.get(elem.kind)
+            if formatter is None:
+                raise ValueError(f"未知の結果の種類: {elem.kind}")
+            return formatter(self, elem.parts)
+
+        # 種類を持たない dict は推測しない
         elif isinstance(elem, dict):
-            # QR分解
-            if "Q" in elem and "R" in elem:
-                return self._component_payload("QR", (
-                    ("Q", elem["Q"]),
-                    ("R", elem["R"]),
-                ))
-
-            # 固有値分解
-            elif "eigenvalues" in elem and "eigenvectors" in elem:
-                basis_matrix = self._build_eigenvector_basis_matrix(elem["eigenvectors"])
-                p_values, p_latex = self._matrix_parts(basis_matrix)
-                return {
-                    "type": "eig",
-                    "eigenvalues": [self._to_user_str(ev) for ev in elem["eigenvalues"]],
-                    "eigenvaluesLatex": [self._latex_of(ev) for ev in elem["eigenvalues"]],
-                    "multiplicities": elem["multiplicities"],
-                    "eigenvectors": [self._matrix_to_user_str(vec) for vec in elem["eigenvectors"]],
-                    "P": p_values,
-                    "PLatex": p_latex,
-                }
-
-            # 対角化
-            elif "__diag__" in elem:
-                return self._component_payload("diag", (
-                    ("P", elem["P"]),
-                    ("D", elem["D"]),
-                ))
-
-            # ジョルダン分解
-            elif "P" in elem and "J" in elem:
-                return self._component_payload("jord", (
-                    ("J", elem["J"]),
-                    ("P", elem["P"]),
-                ))
-
-            # LU 分解
-            elif "L" in elem and "U" in elem:
-                return self._component_payload("LU", (
-                    ("L", elem["L"]),
-                    ("U", elem["U"]),
-                ))
-
-            # SVD
-            elif "U" in elem and "S" in elem and "V" in elem:
-                return self._component_payload("SVD", (
-                    ("U", elem["U"]),
-                    ("S", elem["S"]),
-                    ("V", elem["V"]),
-                ))
-
-            elif "__solve__" in elem:
-                return self._solve_payload(elem)
-
-            elif "__basis__" in elem:
-                parts = [self._matrix_parts(v) for v in elem["vectors"]]
-                return {
-                    "type": "basis",
-                    "kind": elem["__basis__"],
-                    "dim": len(parts),
-                    "vectors": [p[0] for p in parts],
-                    "vectorsLatex": [p[1] for p in parts],
-                }
-
-            else:
-                return {"type": "info", **elem}
+            raise ValueError("結果の種類が不明です（StructuredResult を返してください）")
 
         # スカラー
         elif isinstance(elem, (int, float, complex, str, Symbol, Expr)):
