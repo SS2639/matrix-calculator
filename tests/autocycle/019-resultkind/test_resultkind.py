@@ -28,7 +28,8 @@ KINDS = {"QR", "eig", "diag", "jord", "LU", "SVD", "solve", "basis"}
 # ---- 019-resultkind: 分解や solve の結果を種類名つきの形にそろえる
 
 def test_result_kinds_table():
-    assert set(expr_calc.RESULT_KINDS) == KINDS
+    # 024・025 で lsq・gauss が足される（それ以外は変えない）
+    assert set(expr_calc.RESULT_KINDS) - {"lsq", "gauss"} == KINDS
 
 
 def test_structured_result_formats():

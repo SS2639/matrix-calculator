@@ -121,7 +121,8 @@ def test_registry_matches_buttons():
 
 
 def test_reserved_names_unchanged():
-    assert registry().reserved_names() == CURRENT_RESERVED
+    # 024・025 で lsq・gauss が足される（それ以外は変えない）
+    assert registry().reserved_names() - {"lsq", "gauss"} == CURRENT_RESERVED
 
 
 def test_server_uses_registry():
@@ -130,7 +131,9 @@ def test_server_uses_registry():
 
 
 def test_project_md_lists_all_reserved():
-    assert project_reserved() == CURRENT_RESERVED
+    # 024・025 で lsq・gauss が足される（それ以外は変えない）
+    assert project_reserved() - {"lsq", "gauss"} == CURRENT_RESERVED
+    assert project_reserved() == registry().reserved_names()
 
 
 def test_generated_files_in_sync():
