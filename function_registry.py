@@ -57,7 +57,7 @@ FUNCTIONS = [
        "特性多項式 det(λI − A)"),
     _f("null", "null", "matrix", 2, "analysis-func", "零空間の基底"),
     _f("col", "col", "matrix", 2, "analysis-func", "列空間の基底"),
-    _f("solve", "solve", "matrix", 2, "analysis-func",
+    _f("solve", "solve", "equation", 0, "analysis-func",
        "連立一次方程式（拡大係数行列 [A | b] を渡す）"),
     # ベクトル演算
     _f("·", "·", "vector", 0, "binary-op", "内積",
