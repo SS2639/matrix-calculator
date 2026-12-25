@@ -47,6 +47,7 @@
   <li><code>col</code>：列空間の基底</li>
   <li><code>solve</code>：連立一次方程式（拡大係数行列 [A | b] を渡す）</li>
   <li><code>lsq</code>：最小二乗解（拡大係数行列 [A | b] を渡す。解が無くても誤差の二乗和が最小の x を返す）</li>
+  <li><code>gauss</code>：掃き出し法（行の基本変形を 1 手ずつ見せる。連立方程式なら拡大係数行列 [A | b] を渡す）</li>
   <li><code>·</code>：内積。同じ長さの列ベクトル。優先順位は <code>*</code> と同じで、左から結合する</li>
   <li><code>×</code>：外積。長さ 3 の列ベクトル。式バーでは外積、セルに書くと乗算</li>
   <li><code>grad</code>：勾配。スカラー式から長さ 3 の列になる。座標は独立変数 <code>x</code> <code>y</code> <code>z</code></li>

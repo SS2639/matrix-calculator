@@ -291,6 +291,7 @@ RESULT_KINDS = {
     "SVD": _fmt_components("SVD", ("U", "S", "V")),
     "solve": lambda calc, parts: calc._solve_payload(parts),
     "lsq": lambda calc, parts: calc._lsq_payload(parts),
+    "gauss": lambda calc, parts: calc._gauss_payload(parts),
     "basis": _fmt_basis,
 }
 
@@ -365,6 +366,51 @@ def _lsq_augmented(aug):
     parts["normal"] = normal
     parts["residual"] = residual
     return StructuredResult("lsq", parts)
+
+
+def _gauss(M):
+    """掃き出し法（行の基本変形を 1 手ずつ記録して rref まで進める）。"""
+    if not isinstance(M, MatrixBase):
+        raise CalcInputError(_TYPE_MESSAGE, code="MATRIX_SHAPE_ERROR")
+    cur = M.applyfunc(simplify)
+    steps = []
+
+    def is_zero(x):
+        return simplify(x) == 0
+
+    def record(op, new):
+        nonlocal cur
+        cur = new
+        steps.append({"op": op, "matrix": new})
+
+    r = 0
+    rank = 0
+    for col in range(cur.cols):
+        if r >= cur.rows:
+            break
+        piv = next((i for i in range(r, cur.rows) if not is_zero(cur[i, col])), None)
+        if piv is None:
+            continue
+        if piv != r:
+            new = cur.copy()
+            new.row_swap(piv, r)
+            record({"kind": "swap", "i": r + 1, "j": piv + 1}, new)
+        p = cur[r, col]
+        if simplify(p - 1) != 0:
+            c = simplify(1 / p)
+            new = cur.copy()
+            new[r, :] = (c * cur[r, :]).applyfunc(simplify)
+            record({"kind": "scale", "i": r + 1, "c": c}, new)
+        for i in range(cur.rows):
+            if i == r or is_zero(cur[i, col]):
+                continue
+            c = simplify(-cur[i, col])
+            new = cur.copy()
+            new[i, :] = (cur[i, :] + c * cur[r, :]).applyfunc(simplify)
+            record({"kind": "add", "i": i + 1, "j": r + 1, "c": c}, new)
+        r += 1
+        rank += 1
+    return StructuredResult("gauss", {"start": M, "steps": steps, "rank": rank})
 
 
 # 式に混入しがちな全角演算子・記号を半角に統一（ast.parse 用）
@@ -781,6 +827,7 @@ class MatrixCalculator:
             "rank": lambda M: Integer(M.rank()),
             "solve": _solve_augmented,
             "lsq": _lsq_augmented,
+            "gauss": _gauss,
             "charpoly": _charpoly,
             "diag": _diagonalize,
             "null": _null_basis,
@@ -1066,6 +1113,37 @@ class MatrixCalculator:
         out["residual"] = self._to_user_str(elem["residual"])
         out["residualLatex"] = self._latex_of(elem["residual"])
         return out
+
+    def _gauss_op_latex(self, op):
+        i = op["i"]
+        if op["kind"] == "swap":
+            return f"R_{{{i}}} \\leftrightarrow R_{{{op['j']}}}"
+        c = op["c"]
+        neg = isinstance(c, Expr) and c.could_extract_minus_sign()
+        mag = -c if neg else c
+        coef = "" if simplify(mag - 1) == 0 else self._latex_of(mag)
+        if op["kind"] == "scale":
+            return f"R_{{{i}}} \\to {'-' if neg else ''}{coef}R_{{{i}}}"
+        sign = "-" if neg else "+"
+        return f"R_{{{i}}} \\to R_{{{i}}} {sign} {coef}R_{{{op['j']}}}"
+
+    def _gauss_payload(self, elem):
+        s_values, s_latex = self._matrix_parts(elem["start"])
+        steps = []
+        for st in elem["steps"]:
+            op = dict(st["op"])
+            op_latex = self._gauss_op_latex(op)
+            if "c" in op:
+                op["c"] = self._to_user_str(op["c"])
+            m_values, m_latex = self._matrix_parts(st["matrix"])
+            steps.append({"op": op, "opLatex": op_latex, "matrix": m_values, "matrixLatex": m_latex})
+        return {
+            "type": "gauss",
+            "start": s_values,
+            "startLatex": s_latex,
+            "steps": steps,
+            "rank": int(elem["rank"]),
+        }
 
     # 結果を typeごとに整理
     def _process_result(self, elem):

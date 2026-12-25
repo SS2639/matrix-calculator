@@ -13,7 +13,7 @@
 関数を足すときは `function_registry.py` に書いて `python tools/gen_functions.py` を実行します（ボタン・予約名・help・下の一覧が書き出されます）。
 
 <!-- BEGIN GENERATED: reserved (tools/gen_functions.py) -->
-`Matrix` `sqrt` `exp` `log` `abs` `sin` `cos` `tan` `asin` `acos` `atan` `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` `det` `tr` `norm` `t` `H` `inv` `LU` `QR` `SVD` `jord` `diag` `eig` `charpoly` `rref` `rank` `null` `col` `solve` `lsq` `grad` `div` `rot` `laplacian` `E` `Float` `Integer` `Rational` `cross` `dot` `i` `pi`
+`Matrix` `sqrt` `exp` `log` `abs` `sin` `cos` `tan` `asin` `acos` `atan` `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` `det` `tr` `norm` `t` `H` `inv` `LU` `QR` `SVD` `jord` `diag` `eig` `charpoly` `rref` `rank` `null` `col` `solve` `lsq` `gauss` `grad` `div` `rot` `laplacian` `E` `Float` `Integer` `Rational` `cross` `dot` `i` `pi`
 <!-- END GENERATED: reserved -->
 
 欄の下に出す文言:
@@ -71,6 +71,8 @@
 `solve(M)` は拡大係数行列 [A | b]（最後の列が右辺）を受け取り、`{type: "solve", status}` を返します。`status` は `unique`（`x` と `xLatex`）、`infinite`（`particular` と `particularLatex`、同次解の基底 `basis` と `basisLatex`、自由変数の数 `freeCount`）、`none` の 3 つです。列が 2 未満なら `SOLVE_SHAPE` のエラーです。
 
 `lsq(M)` は同じ拡大係数行列 [A | b] の最小二乗解を返し、`{type: "lsq", status}` を持ちます。`status` は `unique`（`x` と `xLatex`）か `infinite`（`particular`・`basis`・`freeCount` とそれぞれの Latex）で、`solve` と同じ意味です。どちらにも正規方程式の拡大係数行列 `normal`（[AᵀA | Aᵀb]）と `normalLatex`、残差の二乗和 `residual` と `residualLatex` が付きます。列が 2 未満なら `SOLVE_SHAPE` のエラーです。
+
+`gauss(M)` は行列を行の基本変形で 1 手ずつ行簡約階段形（`rref` と同じ）まで変形し、`{type: "gauss", start, startLatex, steps, rank}` を返します。`steps` の各要素は `op`（`swap`: `i` `j`／`scale`: `i` `c`／`add`: `i` `j` `c`。行番号は 1 から、`c` は `1/2` の形の文字列）、`opLatex`、その手を施した結果 `matrix` と `matrixLatex` です。行列でなければ `MATRIX_SHAPE_ERROR` です。
 
 ## 式バー
 

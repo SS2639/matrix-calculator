@@ -264,6 +264,21 @@ function renderResultItem(tokens, item, matricesContainer, options = {}) {
       body.appendChild(createTextDiv(`残差の二乗和: ${item.residual}`));
       break;
 
+    case "gauss":
+      appendEquation(body, tokens, { suffix: "=", symbolNames: options.symbolNames });
+      body.appendChild(createMatrixBlock(item.start, "G0", matricesContainer, item.startLatex, tokenManager));
+      (item.steps || []).forEach((step, i) => {
+        const opRow = document.createElement("div");
+        opRow.className = "result-equation";
+        const rendered = step.opLatex ? renderKatex(step.opLatex) : null;
+        if (rendered) appendScroll(opRow, rendered);
+        else opRow.textContent = step.opLatex || "";
+        body.appendChild(opRow);
+        body.appendChild(createMatrixBlock(step.matrix, `G${i + 1}`, matricesContainer, step.matrixLatex, tokenManager));
+      });
+      body.appendChild(createTextDiv(`階数: ${item.rank}`));
+      break;
+
     case "error":
       resultGroup.classList.add("error");
       appendErrorRow(body, tokens, item, resolveMatrixNameById, options.symbolNames, item.code);
@@ -406,6 +421,15 @@ export function buildResultLatex(tokens, item, symbolNames) {
       }
       lines.push(lab("[A^{T}A \\mid A^{T}b]", item.normalLatex));
       lines.push(lab(texText("残差の二乗和"), item.residualLatex));
+      return lines.join("\n");
+    }
+    case "gauss": {
+      const lines = [left, item.startLatex ?? ""];
+      (item.steps || []).forEach((step) => {
+        lines.push(step.opLatex ?? "");
+        lines.push(step.matrixLatex ?? "");
+      });
+      lines.push(texText(`階数 ${item.rank}`));
       return lines.join("\n");
     }
     case "eig": {
