@@ -183,6 +183,12 @@ function texText(text) {
   return `\\text{${text}}`;
 }
 
+function checkLabel(holds) {
+  if (holds === true) return "正しい";
+  if (holds === false) return "正しくない";
+  return "判定できません";
+}
+
 function createCopyLatexButton(tokens, item, symbolNames) {
   const btn = document.createElement("button");
   btn.type = "button";
@@ -295,6 +301,15 @@ function renderResultItem(tokens, item, matricesContainer, options = {}) {
       });
       break;
     }
+
+    case "check":
+      appendEquation(body, tokens, {
+        suffix: "→",
+        rightLatex: texText(checkLabel(item.holds)),
+        rightFallback: checkLabel(item.holds),
+        symbolNames: options.symbolNames,
+      });
+      break;
 
     case "error":
       resultGroup.classList.add("error");
@@ -410,6 +425,8 @@ export function buildResultLatex(tokens, item, symbolNames) {
       return `${left} = ${typeof item.latex === "string" && item.latex !== "" ? item.latex : String(item.value ?? "")}`;
     case "matrix":
       return `${left} = ${item.latex ?? ""}`;
+    case "check":
+      return `${left} \\quad ${texText(checkLabel(item.holds))}`;
     case "solve": {
       const lines = [left];
       if (item.status === "unique") {

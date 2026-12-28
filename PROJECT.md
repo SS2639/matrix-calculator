@@ -72,6 +72,8 @@
 
 `lsq(M)` は同じ拡大係数行列 [A | b] の最小二乗解を返し、`{type: "lsq", status}` を持ちます。`status` は `unique`（`x` と `xLatex`）か `infinite`（`particular`・`basis`・`freeCount` とそれぞれの Latex）で、`solve` と同じ意味です。どちらにも正規方程式の拡大係数行列 `normal`（[AᵀA | Aᵀb]）と `normalLatex`、残差の二乗和 `residual` と `residualLatex` が付きます。列が 2 未満なら `SOLVE_SHAPE` のエラーです。
 
+`=`（トークン `equals`）と `,`（`comma`）の読み方（028）: `=` は式全体のいちばん外側に 1 個だけ書け、`左辺 = 右辺` を検算します。結果の種類は `{type: "check", holds: true | false | null}` で、独立変数を含まず左辺 − 右辺が 0 なら true、0 でなければ false、判定できなければ null です（行列は成分ごと、形が違えば false、1×1 は数として扱う）。エラーコード: `EQUATION_HAS_VARIABLES`（独立変数を含む。solve で解く）、`EQUATION_MULTIPLE_EQUALS`（`=` が 1 つの式に 2 個以上）、`EQUATION_NOT_ALLOWED`（関数の中や括弧の中の `=`）、`COMMA_OUTSIDE_CALL`（`,` を関数の外に書いた）、`ARGUMENT_COUNT`（関数の引数の数が合わない）、`EQUATION_NOT_COMPARABLE`（検算できない種類の結果）。`=` の片側が空なら `INVALID_EXPRESSION_SYNTAX` です。
+
 `roots(M)` は 1×1 の行列（独立変数 1 つの多項式）= 0 のすべての解（複素数も）を、厳密な式で重複度つきで返します。形は `{type: "roots", variable, poly, polyLatex, degree, roots: [{value, latex, multiplicity}]}` で、解は相異なるものを 1 件ずつ、重複度の合計は `degree` と同じです。並びは実数解を小さい順に先に、そのあとに実数でない解です。エラーコード: `ROOTS_SHAPE`（1×1 でない）、`ROOTS_NO_VARIABLE`（独立変数を含まない）、`ROOTS_MULTIPLE_VARIABLES`（独立変数が 2 つ以上）、`ROOTS_NOT_POLYNOMIAL`（多項式でない）、`ROOTS_NOT_EXPRESSIBLE`（解を式で表せない。5 次以上など）。
 
 `gauss(M)` は行列を行の基本変形で 1 手ずつ行簡約階段形（`rref` と同じ）まで変形し、`{type: "gauss", start, startLatex, steps, rank}` を返します。`steps` の各要素は `op`（`swap`: `i` `j`／`scale`: `i` `c`／`add`: `i` `j` `c`。行番号は 1 から、`c` は `1/2` の形の文字列）、`opLatex`、その手を施した結果 `matrix` と `matrixLatex` です。行列でなければ `MATRIX_SHAPE_ERROR` です。

@@ -572,29 +572,133 @@ class MatrixCalculator:
             {name: "scalar" for name in self.declared_names}
         )
 
+    def _scan_equals_commas(self):
+        """「=」「,」の置き場所を調べる。式全体の「=」の位置（無ければ None）を返す。"""
+        tokens = self.tokens
+        stack = []  # 各要素は [括弧が関数呼び出しか, 「=」の数]
+        top_equals = []
+        frame_counts = []
+        for idx, token in enumerate(tokens):
+            typ = token.get("type")
+            content = str(token.get("content", ""))
+            if typ in {"operation-func", "analysis-func"} and content.endswith("("):
+                stack.append([True, 0])
+            elif typ == "paren" and content == "(":
+                is_call = idx > 0 and tokens[idx - 1].get("type") in {"operation-func", "analysis-func"} \
+                    and not str(tokens[idx - 1].get("content", "")).endswith("(")
+                stack.append([is_call, 0])
+            elif typ == "paren" and content == ")":
+                if stack:
+                    frame_counts.append(stack.pop()[1])
+            elif typ == "equals":
+                if stack:
+                    stack[-1][1] += 1
+                else:
+                    top_equals.append(idx)
+            elif typ == "comma":
+                if not stack or not stack[-1][0]:
+                    raise CalcInputError(
+                        "「,」は関数の引数の区切りにだけ使えます", code="COMMA_OUTSIDE_CALL"
+                    )
+                raise CalcInputError("引数の数が違います", code="ARGUMENT_COUNT")
+        frame_counts.extend(f[1] for f in stack)
+        if len(top_equals) >= 2 or any(c >= 2 for c in frame_counts):
+            raise CalcInputError("「=」は 1 つの式に 1 個までです", code="EQUATION_MULTIPLE_EQUALS")
+        if any(c >= 1 for c in frame_counts):
+            raise CalcInputError("ここには方程式を書けません", code="EQUATION_NOT_ALLOWED")
+        return top_equals[0] if top_equals else None
+
+    def _eval_value(self):
+        """self.tokens を 1 つの式として評価し、整形前の値を返す。"""
+        expr = self.tokens_to_expr()
+        self.check_syntax(expr)
+        self._reject_unknown_expr_names(expr)
+        env = self.build_env()
+        self._diag_ctx = (expr, env)
+        run_env = dict(env)
+        run_env["__add"] = lambda a, b: _addsub(a, b, False)
+        run_env["__sub"] = lambda a, b: _addsub(a, b, True)
+        # Python eval を避け、SymPy の式パーサのみで評価する
+        try:
+            return parse_expr(
+                _rewrite_addsub(expr),
+                local_dict=run_env,
+                global_dict=_SAFE_PARSE_GLOBALS,
+                transformations=_SAFE_PARSE_TRANSFORMATIONS,
+            )
+        except NameError as e:
+            raise CalcInputError(
+                "許可されていない識別子または関数が含まれています",
+                code="UNSUPPORTED_IDENTIFIER"
+            ) from e
+
+    @staticmethod
+    def _as_number_if_1x1(value):
+        if isinstance(value, MatrixBase) and value.shape == (1, 1):
+            return value[0, 0]
+        return value
+
+    def _check_equation(self, left_tokens, right_tokens):
+        if not left_tokens or not right_tokens:
+            raise CalcInputError("括弧や式の構文が正しくありません", code="INVALID_EXPRESSION_SYNTAX")
+        all_tokens = self.tokens
+        try:
+            self.tokens = left_tokens
+            lv = self._eval_value()
+            self.tokens = right_tokens
+            rv = self._eval_value()
+        finally:
+            self.tokens = all_tokens
+        for v in (lv, rv):
+            if not isinstance(v, (MatrixBase, int, float, complex, Expr)):
+                raise CalcInputError("この式は検算できません", code="EQUATION_NOT_COMPARABLE")
+        if self._contains_non_finite(lv) or self._contains_non_finite(rv):
+            raise CalcInputError("0で割ることはできません", code="DIVISION_BY_ZERO")
+        has_symbol = any(t.get("type") == "symbol" for t in left_tokens + right_tokens)
+        for v in (lv, rv):
+            if getattr(v, "free_symbols", None):
+                has_symbol = True
+        if has_symbol:
+            raise CalcInputError(
+                "独立変数を含む方程式は solve で解いてください", code="EQUATION_HAS_VARIABLES"
+            )
+        lv, rv = self._as_number_if_1x1(lv), self._as_number_if_1x1(rv)
+        return {"type": "check", "holds": self._holds(lv, rv)}
+
+    @staticmethod
+    def _zero_state(diff_value):
+        z = simplify(diff_value)
+        if z == 0:
+            return True
+        state = z.is_zero
+        if state is None:
+            try:
+                state = z.equals(0)
+            except Exception:
+                state = None
+        return state
+
+    def _holds(self, lv, rv):
+        l_mat, r_mat = isinstance(lv, MatrixBase), isinstance(rv, MatrixBase)
+        if l_mat != r_mat:
+            return False
+        if l_mat:
+            if lv.shape != rv.shape:
+                return False
+            states = [self._zero_state(a - b) for a, b in zip(lv, rv)]
+            if any(s is False for s in states):
+                return False
+            if all(s is True for s in states):
+                return True
+            return None
+        return self._zero_state(sympy.sympify(lv) - sympy.sympify(rv))
+
     def evaluate(self):
         try:
-            expr = self.tokens_to_expr()
-            self.check_syntax(expr)
-            self._reject_unknown_expr_names(expr)
-            env = self.build_env()
-            self._diag_ctx = (expr, env)
-            run_env = dict(env)
-            run_env["__add"] = lambda a, b: _addsub(a, b, False)
-            run_env["__sub"] = lambda a, b: _addsub(a, b, True)
-            # Python eval を避け、SymPy の式パーサのみで評価する
-            try:
-                evaluated = parse_expr(
-                    _rewrite_addsub(expr),
-                    local_dict=run_env,
-                    global_dict=_SAFE_PARSE_GLOBALS,
-                    transformations=_SAFE_PARSE_TRANSFORMATIONS,
-                )
-            except NameError as e:
-                raise CalcInputError(
-                    "許可されていない識別子または関数が含まれています",
-                    code="UNSUPPORTED_IDENTIFIER"
-                ) from e
+            eq_index = self._scan_equals_commas()
+            if eq_index is not None:
+                return self._check_equation(self.tokens[:eq_index], self.tokens[eq_index + 1:])
+            evaluated = self._eval_value()
             result = self._process_result(evaluated)
             return result
         except NonInvertibleMatrixError:
