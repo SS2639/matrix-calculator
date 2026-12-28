@@ -257,6 +257,6 @@ def test_roots_copy_latex():
 @pytest.mark.keep
 def test_solve_lsq_gauss_unchanged():
     r = calc("solve", [["1", "1", "3"], ["1", "-1", "1"]])
-    same(r["x"], [[2], [1]])
+    same([[v] for v in r["solutions"][0]["values"]], [[2], [1]])  # 029 で結果を solutions にそろえた
     assert calc("lsq", [["1", "1"], ["1", "2"], ["1", "4"]])["type"] == "lsq"
     assert calc("gauss", [["1", "2"], ["2", "4"]])["rank"] == 1

@@ -187,6 +187,6 @@ def test_lsq_copy_latex():
 @pytest.mark.keep
 def test_solve_unchanged():
     r = calc("solve", [["1", "1", "3"], ["1", "-1", "1"]])
-    assert r["type"] == "solve" and r["status"] == "unique"
-    same(r["x"], [[2], [1]])
+    assert r["type"] == "solutions" and r["status"] == "unique"  # 029 で結果を solutions にそろえた
+    same([[v] for v in r["solutions"][0]["values"]], [[2], [1]])
     assert calc("solve", [["1", "1", "1"], ["1", "1", "3"]])["status"] == "none"

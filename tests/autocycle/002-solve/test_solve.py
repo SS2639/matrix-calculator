@@ -59,22 +59,23 @@ def split(cells):
 def test_unique():
     cells = [["1", "1", "3"], ["1", "-1", "1"]]
     r = calc("solve", cells)
-    assert r["type"] == "solve" and r["status"] == "unique"
+    assert r["type"] == "solutions" and r["status"] == "unique"  # 029 で結果を solutions にそろえた
     A, b = split(cells)
-    assert simplify(A * to_matrix(r["x"]) - b) == zeros(2, 1)
+    x = to_matrix([[v] for v in r["solutions"][0]["values"]])
+    assert simplify(A * x - b) == zeros(2, 1)
 
 
 def test_none():
     r = calc("solve", [["1", "1", "1"], ["1", "1", "2"]])
-    assert r == {"type": "solve", "status": "none"}
+    assert r["type"] == "solutions" and r["status"] == "none" and r["solutions"] == []
 
 
 def test_infinite():
     cells = [["1", "2", "3"], ["2", "4", "6"]]
     r = calc("solve", cells)
-    assert r["status"] == "infinite" and r["freeCount"] == 1 and len(r["basis"]) == 1
+    assert r["status"] == "infinite" and len(r["free"]) == 1 and len(r["general"]["basis"]) == 1
 
 
 def test_ui_wiring():
     ui_wired("solve")
-    display_handles("solve")
+    display_handles("solutions")
