@@ -283,6 +283,13 @@ function renderResultItem(tokens, item, matricesContainer, options = {}) {
         appendLatexOrText(row, latex, fallback);
         body.appendChild(row);
       });
+      if (item.status === "infinite" && item.general) {
+        const g = item.general;
+        appendLabeledMatrix(body, "x₀", g.particular, "x0", matricesContainer, g.particularLatex, tokenManager);
+        (g.basis || []).forEach((vec, i) => {
+          appendLabeledMatrix(body, `v${i + 1}`, vec, `v${i + 1}`, matricesContainer, (g.basisLatex || [])[i], tokenManager);
+        });
+      }
       break;
     }
 
@@ -476,6 +483,13 @@ export function buildResultLatex(tokens, item, symbolNames) {
         const mult = sol.multiplicity > 1 ? ` ${texText(`（重複度 ${sol.multiplicity}）`)}` : "";
         lines.push(eqs + mult);
       });
+      if (item.status === "infinite" && item.general) {
+        const g = item.general;
+        lines.push(lab("x_{0}", g.particularLatex));
+        (g.basis || []).forEach((_, i) => {
+          lines.push(lab(`v_{${i + 1}}`, (g.basisLatex || [])[i]));
+        });
+      }
       return lines.join("\n");
     }
     case "solve": {
