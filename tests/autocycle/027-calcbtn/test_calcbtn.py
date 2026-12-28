@@ -98,6 +98,12 @@ def browser():
         b = p.chromium.launch()
         yield b
         b.close()
+    # 計算させたテストのあと、アプリの計算用の子プロセスを止める（残ると採点の一時フォルダを消せない）
+    import app as app_module
+    ex = getattr(app_module, "CALC_EXECUTOR", None)
+    if ex is not None:
+        ex.shutdown(wait=True, cancel_futures=True)
+        app_module.CALC_EXECUTOR = None
 
 
 def open_app(browser, width=1280, height=900):
@@ -106,6 +112,7 @@ def open_app(browser, width=1280, height=900):
     from urllib.parse import urlsplit
     client = app_module.app.test_client()
     page = browser.new_context(viewport={"width": width, "height": height}).new_page()
+    page.set_default_timeout(5000)   # ボタンが無いときに 30 秒ずつ待たない（採点の制限時間を守る）
 
     def handle(route, request):
         u = urlsplit(request.url)
