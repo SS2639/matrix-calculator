@@ -913,6 +913,16 @@ body {
   font-size: 18px;
 }
 
+.expression-actions .calc-btn {
+  min-width: 72px;
+  height: 60px;
+  min-height: 60px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  font-size: 18px;
+  white-space: nowrap;
+}
+
 .expression-actions .backspace-btn {
   font-family: "Segoe UI Symbol", "Noto Sans JP", "Yu Gothic UI", sans-serif;
   font-size: 23px;

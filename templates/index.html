@@ -31,6 +31,7 @@
       <div class="expression-actions">
         <button type="button" class="backspace-btn" aria-label="1つ削除">⌫</button>
         <button type="button" class="clear-btn" aria-label="式をクリア">C</button>
+        <button type="button" class="calc-btn" aria-label="計算">計算</button>
       </div>
     </div>
   </div>
@@ -59,7 +60,8 @@
             <button type="button" class="op-btn scalar-op-btn" data-op="val">val</button>
             <button type="button" class="op-btn paren" data-op="(">(</button>
             <button type="button" class="op-btn paren" data-op=")">)</button>
-            <button type="button" class="calc-btn">=</button>
+            <button type="button" class="op-btn equals-op" title="方程式の記号（左辺 = 右辺）" data-op="=">=</button>
+            <button type="button" class="op-btn comma-op" title="引数の区切り" data-op=",">,</button>
           </div>
         </div>
         <!-- BEGIN GENERATED: functions (tools/gen_functions.py) -->

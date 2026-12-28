@@ -99,6 +99,10 @@ function tokenLatex(token, names) {
       if (op === "+" || op === "-" || op === "/") return op;
       return null;
     }
+    case "equals":
+      return "=";
+    case "comma":
+      return ",";
     case "operation-func":
     case "analysis-func":
       return functionLatex(token);

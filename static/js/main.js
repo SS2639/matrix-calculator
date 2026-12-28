@@ -132,13 +132,12 @@ function initOperatorPad() {
   const operatorPad = document.querySelector('.operator-pad');
   if (!operatorPad) return;
 
+  document.querySelector('.calc-btn')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    runCalc();
+  });
+
   operatorPad.addEventListener('click', (e) => {
-    const calc = e.target.closest('.calc-btn');
-    if (calc) {
-      e.preventDefault();
-      runCalc();
-      return;
-    }
     const btn = e.target.closest('.op-btn');
     if (!btn || !operatorPad.contains(btn)) return;
     const op = btn.getAttribute('data-op') ?? '';
@@ -177,7 +176,7 @@ function initOperatorTabs() {
 
 function setCalcButtonsStopMode(isStopMode) {
   document.querySelectorAll('.calc-btn').forEach((btn) => {
-    btn.textContent = isStopMode ? '停止' : '=';
+    btn.textContent = isStopMode ? '停止' : '計算';
     btn.classList.toggle('is-stop', isStopMode);
     btn.setAttribute('aria-label', isStopMode ? '計算停止' : '計算');
   });
@@ -209,14 +208,12 @@ function runCalc() {
   void calcRunner.run();
 }
 
+// Enter で計算（入力欄・ボタン・ヘルプ表示中は何もしない）
 document.addEventListener('keydown', (e) => {
-  if (e.key !== '=' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
-  const inputFocused = e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA';
-  const helpOpen = document.body.classList.contains('help-open');
-  if (inputFocused || helpOpen) {
-    tokenManager.markUnclosedDraft();
-    return;
-  }
+  if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.repeat) return;
+  const tag = e.target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON' || tag === 'SELECT') return;
+  if (document.body.classList.contains('help-open')) return;
   e.preventDefault();
   if (!tokenManager.flushLiteralDraftForSubmit().ok) return;
   runCalc();

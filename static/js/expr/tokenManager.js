@@ -287,6 +287,11 @@ export class TokenManager {
       this.bar?.focus({ preventScroll: true });
       return;
     }
+    if (op === "=" || op === ",") {
+      this.addToken(op, op === "=" ? "equals" : "comma");
+      this.bar?.focus({ preventScroll: true });
+      return;
+    }
     this.addToken(op, type);
     if (type === "operation-func" || type === "analysis-func") {
       this.addToken("(", "paren");
@@ -297,8 +302,13 @@ export class TokenManager {
   initKeyControls() {
     document.addEventListener("keydown", (e) => {
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
-      if (e.key === "=") return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.key === "=" || e.key === ",") && !e.isComposing) {
+        if (document.body.classList.contains("help-open")) return;
+        e.preventDefault();
+        if (!e.repeat) this.insertFromPad(e.key, e.key === "=" ? "equals" : "comma");
+        return;
+      }
       if (
         (e.key === "ArrowLeft" || e.key === "ArrowRight") &&
         document.activeElement !== this.bar
