@@ -136,7 +136,7 @@
         </div>
         <div class="operator-tab-panel" data-panel="equation" role="tabpanel">
           <div class="op-row">
-            <button type="button" class="op-btn analysis-func" title="連立一次方程式（拡大係数行列 [A | b] を渡す）。式・連立・高次の方程式も解ける（solve(x^2 = 2) のように「=」で書く）" data-op="solve" data-example="solve(x^2 = 2)" data-returns="解の組（一意・有限個・無数・解なし。重複度つき）">solve</button>
+            <button type="button" class="op-btn analysis-func" title="連立一次方程式（拡大係数行列 [A | b] を渡す）。式・連立・高次の方程式も解ける（solve(x^2 = 2) のように「=」で書く）。セルに x + y = 3 のように方程式を書いた列ベクトルも解ける" data-op="solve" data-example="solve(x^2 = 2)" data-returns="解の組（一意・有限個・無数・解なし。重複度つき）">solve</button>
             <button type="button" class="op-btn analysis-func" title="最小二乗解（拡大係数行列 [A | b] を渡す。解が無くても誤差の二乗和が最小の x を返す）" data-op="lsq" data-example="lsq(M1)" data-returns="最小二乗解（正規方程式と残差の二乗和つき）">lsq</button>
             <button type="button" class="op-btn analysis-func" title="掃き出し法（行の基本変形を 1 手ずつ見せる。連立方程式なら拡大係数行列 [A | b] を渡す）" data-op="gauss" data-example="gauss(M1)" data-returns="行の基本変形の手順（掃き出し法の途中経過と階数）">gauss</button>
             <button type="button" class="op-btn analysis-func" title="多項式 = 0 の解をすべて求める（1×1 の行列に多項式を入れる。重複度・複素数の解つき）" data-op="roots" data-example="roots(M1)" data-returns="式（多項式 = 0 のすべての解。重複度つき）">roots</button>

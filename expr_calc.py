@@ -417,6 +417,14 @@ def _make_equation(*args):
     return _Equation(_equation_side(args[0]), _equation_side(args[1]))
 
 
+class _EQ(sympy.Function):
+    """行列のセルに書かれた「左辺 = 右辺」（方程式の列の 1 要素）。"""
+
+
+def _is_equation_matrix(value):
+    return isinstance(value, MatrixBase) and any(isinstance(c, _EQ) for c in value)
+
+
 def _not_expressible():
     return CalcInputError("この方程式の解は式で表せません", code="SOLVE_NOT_EXPRESSIBLE")
 
@@ -469,7 +477,19 @@ def _solve_general(*args):
     """solve(拡大係数行列) か solve(方程式, 方程式, …, 未知数, …)。"""
     if not args:
         raise CalcInputError("引数の数が違います", code="ARGUMENT_COUNT")
-    if len(args) == 1 and isinstance(args[0], MatrixBase):
+    if any(_is_equation_matrix(a) for a in args):
+        first = args[0]
+        if (not _is_equation_matrix(first)
+                or not all(isinstance(a, Symbol) for a in args[1:])):
+            raise CalcInputError("引数の数が違います", code="ARGUMENT_COUNT")
+        eqs = []
+        for cell in first:
+            if isinstance(cell, _EQ):
+                eqs.append(_Equation(_equation_side(cell.args[0]), _equation_side(cell.args[1])))
+            else:
+                eqs.append(_Equation(_equation_side(cell), Integer(0)))
+        args = tuple(eqs) + tuple(args[1:])
+    elif len(args) == 1 and isinstance(args[0], MatrixBase):
         return _solutions_from_matrix(args[0])
     items = []
     for a in args:
@@ -864,6 +884,7 @@ class MatrixCalculator:
         self.check_syntax(expr)
         self._reject_unknown_expr_names(expr)
         env = self.build_env()
+        self._check_equation_columns()
         self._diag_ctx = (expr, env)
         run_env = dict(env)
         run_env["__add"] = lambda a, b: _addsub(a, b, False)
@@ -1335,8 +1356,36 @@ class MatrixCalculator:
         return diff(expr, x, 2) + diff(expr, y, 2) + diff(expr, z, 2)
 
     # 計算環境構築
+    def _check_equation_columns(self):
+        """方程式の列（セルに「=」を含む行列）は solve の引数の n×1 でだけ使える。"""
+        toks = self.tokens
+        for idx, token in enumerate(toks):
+            if token.get("type") != "matrix":
+                continue
+            info = self._eq_cells.get(str(token.get("matrixId")))
+            if info is None:
+                continue
+            ok = info[2][1] == 1
+            if ok:
+                prev = toks[idx - 1] if idx > 0 else {}
+                nxt = toks[idx + 1] if idx + 1 < len(toks) else {}
+                prev_ok = (prev.get("type") in _FUNC_TYPES and prev.get("content") == "solve(") \
+                    or prev.get("type") == "comma"
+                next_ok = nxt.get("type") == "comma" or (
+                    nxt.get("type") == "paren" and nxt.get("content") == ")")
+                ok = prev_ok and next_ok
+            if not ok:
+                raise CalcInputError(
+                    "ここには方程式を書けません",
+                    code="EQUATION_NOT_ALLOWED",
+                    matrixId=token.get("matrixId"),
+                    row=info[0],
+                    col=info[1],
+                )
+
     def build_env(self):
         env = self._base_env()
+        self._eq_cells = {}
 
         for mid, data in self.matrices.items():
             if not isinstance(data, dict) or "values" not in data:
@@ -1368,8 +1417,19 @@ class MatrixCalculator:
                     parsed_row = []
                     for col_index, value in enumerate(row, start=1):
                         try:
-                            parsed_row.append(self._parse_matrix_cell(value))
+                            cell = self._parse_matrix_cell(value, allow_equals=True)
+                            if isinstance(cell, _EQ) and str(mid) not in self._eq_cells:
+                                self._eq_cells[str(mid)] =(row_index, col_index, (len(values), col_count))
+                            parsed_row.append(cell)
                         except CalcInputError as e:
+                            if e.code == "EQUATION_MULTIPLE_EQUALS":
+                                raise CalcInputError(
+                                    str(e),
+                                    code=e.code,
+                                    matrixId=mid,
+                                    row=row_index,
+                                    col=col_index,
+                                ) from e
                             if e.code == "UNKNOWN_SYMBOL":
                                 raise CalcInputError(
                                     str(e),
@@ -1406,10 +1466,15 @@ class MatrixCalculator:
                 ) from e
         return env
 
-    def _parse_matrix_cell(self, value):
+    def _parse_matrix_cell(self, value, allow_equals=False):
         if not isinstance(value, str):
             value = str(value)
         normalized = value.translate(_OP_NORMALIZE)
+        if allow_equals and "=" in normalized:
+            parts = normalized.split("=")
+            if len(parts) > 2:
+                raise CalcInputError("「=」は 1 つの式に 1 個までです", code="EQUATION_MULTIPLE_EQUALS")
+            return _EQ(self._parse_matrix_cell(parts[0]), self._parse_matrix_cell(parts[1]))
         self.check_syntax(normalized)
         cell_env = dict(_SCALAR_MATH)
         cell_env.update(self._symbol_objects)
