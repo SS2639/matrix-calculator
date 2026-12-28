@@ -212,7 +212,8 @@ def test_equals_button_inserts_token(browser):
     page.click(".calc-btn")
     wait_results(page, 1)
     assert {"type": "equals", "content": "="} in [{"type": t.get("type"), "content": t.get("content")} for t in sent[-1]]
-    assert page.locator(".result-log .result-group.error").count() == 1
+    # 027 の時点ではエラー、028 からは検算の結果になる。どちらでも結果ログに 1 件出ればよい（画面が止まらない）
+    assert page.locator(".result-log .result-group").count() == 1
 
 
 @needs_browser
