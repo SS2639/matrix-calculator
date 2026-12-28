@@ -255,6 +255,37 @@ function renderResultItem(tokens, item, matricesContainer, options = {}) {
       }
       break;
 
+    case "solutions": {
+      appendEquation(body, tokens, { symbolNames: options.symbolNames });
+      const head = document.createElement("div");
+      head.className = "result-equation";
+      appendLatexOrText(
+        head,
+        `${(item.equationsLatex || []).join(",\\ ")} ${texText("の解")}`,
+        `${(item.equations || []).join(", ")} の解`,
+      );
+      body.appendChild(head);
+      if (item.status === "none") {
+        body.appendChild(createTextDiv("解はありません"));
+        break;
+      }
+      if (item.status === "infinite") {
+        body.appendChild(createTextDiv(`解は無数にあります（自由な未知数: ${(item.free || []).join(", ")}）`));
+      }
+      (item.solutions || []).forEach((sol) => {
+        const row = document.createElement("div");
+        row.className = "result-equation";
+        const mult = sol.multiplicity > 1;
+        const latex = (item.unknownsLatex || []).map((u, k) => `${u} = ${(sol.latex || [])[k]}`).join(",\\ ")
+          + (mult ? ` ${texText(`（重複度 ${sol.multiplicity}）`)}` : "");
+        const fallback = (item.unknowns || []).map((u, k) => `${u} = ${(sol.values || [])[k]}`).join(", ")
+          + (mult ? `（重複度 ${sol.multiplicity}）` : "");
+        appendLatexOrText(row, latex, fallback);
+        body.appendChild(row);
+      });
+      break;
+    }
+
     case "lsq":
       appendEquation(body, tokens, { suffix: "=", symbolNames: options.symbolNames });
       if (item.status === "infinite") {
@@ -427,6 +458,26 @@ export function buildResultLatex(tokens, item, symbolNames) {
       return `${left} = ${item.latex ?? ""}`;
     case "check":
       return `${left} \\quad ${texText(checkLabel(item.holds))}`;
+    case "solutions": {
+      const lines = [left, `${(item.equationsLatex || []).join(",\\ ")} ${texText("の解")}`];
+      if (item.status === "none") {
+        lines.push(texText("解はありません"));
+        return lines.join("\n");
+      }
+      if (item.status === "infinite") {
+        const names = (item.free || []).map((f) => {
+          const k = (item.unknowns || []).indexOf(f);
+          return k >= 0 ? (item.unknownsLatex || [])[k] : f;
+        });
+        lines.push(`${texText("解は無数にあります（自由な未知数: ")}${names.join(",\\ ")}${texText("）")}`);
+      }
+      (item.solutions || []).forEach((sol) => {
+        const eqs = (item.unknownsLatex || []).map((u, k) => `${u} = ${(sol.latex || [])[k] ?? ""}`).join(",\\ ");
+        const mult = sol.multiplicity > 1 ? ` ${texText(`（重複度 ${sol.multiplicity}）`)}` : "";
+        lines.push(eqs + mult);
+      });
+      return lines.join("\n");
+    }
     case "solve": {
       const lines = [left];
       if (item.status === "unique") {

@@ -68,7 +68,7 @@
 
 スカラー結果と固有値の並びには「追加」を付けません。
 
-`solve(M)` は拡大係数行列 [A | b]（最後の列が右辺）を受け取り、`{type: "solve", status}` を返します。`status` は `unique`（`x` と `xLatex`）、`infinite`（`particular` と `particularLatex`、同次解の基底 `basis` と `basisLatex`、自由変数の数 `freeCount`）、`none` の 3 つです。列が 2 未満なら `SOLVE_SHAPE` のエラーです。
+`solve` は拡大係数行列 [A | b]（最後の列が右辺。未知数は `x1`, `x2`, …）か、方程式・式（`solve(x^2 = 2)`、「=」の無い式は「= 0」、連立は `solve(x + y = 3, x - y = 1)`。1 つ目の引数のあとに最後に続く独立変数 1 つだけの引数は未知数の指定）を受け取り、`{type: "solutions", equations, equationsLatex, unknowns, unknownsLatex, status, solutions, free, general}` を返します。`status` は `unique`（解の組が 1 つ）・`finite`（有限個で 2 つ以上）・`infinite`（自由な未知数 `free` がある）・`none`（`solutions` は空）です。`solutions` の各要素は `{values, latex, multiplicity}`（未知数 1 つの多項式は重複度つき、実数解が先で小さい順）で、`general` は拡大係数行列のときだけ `{particular, particularLatex, basis, basisLatex}`（解なしは null）です。関数の中の `,` は引数を分け、`=` は `solve` の引数でだけ書けます（ほかの関数は `EQUATION_NOT_ALLOWED`）。エラーコード: `SOLVE_NOT_EXPRESSIBLE`（解を式で表せない）、`SOLVE_NO_VARIABLE`（独立変数が無い）、`SOLVE_BAD_UNKNOWN`（指定した未知数が方程式に出てこない）、`EQUATION_NOT_SCALAR`（2×2 以上の行列を方程式の辺に使った）、`ARGUMENT_COUNT`（行列をほかの引数と一緒に渡した）、`SOLVE_SHAPE`（拡大係数行列が 1 列）。
 
 `lsq(M)` は同じ拡大係数行列 [A | b] の最小二乗解を返し、`{type: "lsq", status}` を持ちます。`status` は `unique`（`x` と `xLatex`）か `infinite`（`particular`・`basis`・`freeCount` とそれぞれの Latex）で、`solve` と同じ意味です。どちらにも正規方程式の拡大係数行列 `normal`（[AᵀA | Aᵀb]）と `normalLatex`、残差の二乗和 `residual` と `residualLatex` が付きます。列が 2 未満なら `SOLVE_SHAPE` のエラーです。
 

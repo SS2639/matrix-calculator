@@ -284,6 +284,7 @@ def _fmt_basis(calc, parts):
 
 # kind → 出力の dict を作る関数 (calculator, parts) -> dict
 RESULT_KINDS = {
+    "solutions": lambda calc, parts: calc._solutions_payload(parts),
     "QR": _fmt_components("QR", ("Q", "R")),
     "eig": _fmt_eig,
     "diag": _fmt_components("diag", ("P", "D")),
@@ -370,6 +371,196 @@ def _lsq_augmented(aug):
     return StructuredResult("lsq", parts)
 
 
+def _order_roots(found):
+    """{解: 重複度} を [(解, 重複度)] にする。実数解が先で小さい順、そのあと実数でない解。"""
+    real, other = [], []
+    for value, mult in found.items():
+        value = simplify(value)
+        try:
+            num = sympy.N(value, 30)
+            re_part, im_part = float(sympy.re(num)), float(sympy.im(num))
+        except Exception:
+            other.append((0.0, 0.0, value, mult))
+            continue
+        if abs(im_part) < 1e-20:
+            real.append((re_part, value, mult))
+        else:
+            other.append((round(re_part, 12), -im_part, value, mult))
+    real.sort(key=lambda t: t[0])
+    other.sort(key=lambda t: (t[0], t[1]))
+    return [(v, m) for _, v, m in real] + [(v, m) for _, _, v, m in other]
+
+
+class _Equation:
+    """「左辺 = 右辺」（solve の引数）。"""
+
+    def __init__(self, lhs, rhs):
+        self.lhs = lhs
+        self.rhs = rhs
+
+
+def _equation_side(value):
+    if isinstance(value, MatrixBase):
+        if tuple(value.shape) != (1, 1):
+            raise CalcInputError("方程式の両辺は数か式にしてください", code="EQUATION_NOT_SCALAR")
+        value = value[0, 0]
+    if isinstance(value, (int, float, complex)):
+        value = sympy.sympify(value)
+    if not isinstance(value, Expr):
+        raise CalcInputError("方程式の両辺は数か式にしてください", code="EQUATION_NOT_SCALAR")
+    return value
+
+
+def _make_equation(*args):
+    if len(args) != 2:
+        raise CalcInputError("括弧や式の構文が正しくありません", code="INVALID_EXPRESSION_SYNTAX")
+    return _Equation(_equation_side(args[0]), _equation_side(args[1]))
+
+
+def _not_expressible():
+    return CalcInputError("この方程式の解は式で表せません", code="SOLVE_NOT_EXPRESSIBLE")
+
+
+def _status_of(rows, free):
+    if free:
+        return "infinite"
+    if not rows:
+        return "none"
+    return "unique" if len(rows) == 1 else "finite"
+
+
+def _solutions_from_matrix(aug):
+    """拡大係数行列 [A | b] を solutions の形で返す。未知数は x1, x2, …。"""
+    if not isinstance(aug, MatrixBase) or aug.cols < 2:
+        raise CalcInputError("拡大係数行列（2列以上）を入力してください", code="SOLVE_SHAPE")
+    n = int(aug.cols) - 1
+    xs = [Symbol(f"x{j + 1}") for j in range(n)]
+    equations = [
+        (sympy.Add(*[aug[i, j] * xs[j] for j in range(n)]), aug[i, n]) for i in range(int(aug.rows))
+    ]
+    res = _solve_augmented(aug).parts
+    base = {"equations": equations, "unknowns": xs}
+    if res["status"] == "none":
+        return StructuredResult("solutions", {
+            **base, "status": "none", "solutions": [], "free": [], "general": None,
+        })
+    if res["status"] == "unique":
+        return StructuredResult("solutions", {
+            **base, "status": "unique", "solutions": [(list(res["x"]), 1)], "free": [],
+            "general": {"particular": res["x"], "basis": []},
+        })
+    reduced, pivots = aug.rref()
+    free_cols = [j for j in range(n) if j not in pivots]
+    row = []
+    for j in range(n):
+        if j in free_cols:
+            row.append(xs[j])
+        else:
+            r = list(pivots).index(j)
+            row.append(reduced[r, n] - sympy.Add(*[reduced[r, k] * xs[k] for k in free_cols]))
+    return StructuredResult("solutions", {
+        **base, "status": "infinite", "solutions": [(row, 1)],
+        "free": [xs[j].name for j in free_cols],
+        "general": {"particular": res["particular"], "basis": res["basis"]},
+    })
+
+
+def _solve_general(*args):
+    """solve(拡大係数行列) か solve(方程式, 方程式, …, 未知数, …)。"""
+    if not args:
+        raise CalcInputError("引数の数が違います", code="ARGUMENT_COUNT")
+    if len(args) == 1 and isinstance(args[0], MatrixBase):
+        return _solutions_from_matrix(args[0])
+    items = []
+    for a in args:
+        if isinstance(a, MatrixBase):
+            if tuple(a.shape) != (1, 1):
+                raise CalcInputError("引数の数が違います", code="ARGUMENT_COUNT")
+            a = a[0, 0]
+        items.append(a)
+    end = len(items)
+    while end > 1 and isinstance(items[end - 1], Symbol):
+        end -= 1
+    specs = []
+    for s in items[end:]:
+        if s not in specs:
+            specs.append(s)
+    equations = []
+    for a in items[:end]:
+        if isinstance(a, _Equation):
+            equations.append((a.lhs, a.rhs))
+        else:
+            equations.append((_equation_side(a), Integer(0)))
+    exprs = [sympy.expand(lhs - rhs) for lhs, rhs in equations]
+    free = sorted({s for e in exprs for s in e.free_symbols}, key=lambda s: s.name)
+    if not free:
+        raise CalcInputError("独立変数を含む方程式を入力してください", code="SOLVE_NO_VARIABLE")
+    for s in specs:
+        if s not in free:
+            raise CalcInputError(f"未知数 {s} が方程式に出てきません", code="SOLVE_BAD_UNKNOWN")
+    unknowns = specs or free
+    base = {"equations": equations, "unknowns": unknowns, "general": None}
+
+    if len(exprs) == 1 and len(unknowns) == 1:
+        var, e = unknowns[0], exprs[0]
+        rows = None
+        if e.is_polynomial(var):
+            try:
+                poly = sympy.Poly(e, var)
+                found = sympy.roots(poly)
+            except Exception:
+                raise _not_expressible()
+            if sum(found.values()) != poly.degree():
+                raise _not_expressible()
+            rows = [([v], m) for v, m in _order_roots(found)]
+        else:
+            try:
+                res = sympy.solveset(e, var, domain=sympy.S.Complexes)
+            except Exception:
+                raise _not_expressible()
+            if res is sympy.S.EmptySet:
+                rows = []
+            elif isinstance(res, sympy.FiniteSet):
+                rows = [([v], m) for v, m in _order_roots({v: 1 for v in res})]
+            else:
+                raise _not_expressible()
+        return StructuredResult("solutions", {
+            **base, "status": _status_of(rows, []), "solutions": rows, "free": [],
+        })
+
+    try:
+        linear = all(sympy.Poly(e, *unknowns).total_degree() <= 1 for e in exprs)
+    except Exception:
+        linear = False
+    if linear:
+        try:
+            res = sympy.linsolve(exprs, unknowns)
+        except Exception:
+            raise _not_expressible()
+        if res is sympy.S.EmptySet or len(res) == 0:
+            tuples = []
+        else:
+            tuples = [list(next(iter(res)))]
+    else:
+        try:
+            found = sympy.solve(exprs, unknowns, dict=True)
+        except Exception:
+            raise _not_expressible()
+        tuples = [[d.get(v, v) for v in unknowns] for d in found]
+    if any(isinstance(v, Expr) and v.has(sympy.CRootOf) for t in tuples for v in t):
+        raise _not_expressible()
+    free_names = []
+    for t in tuples:
+        for v, val in zip(unknowns, t):
+            if val == v and v.name not in free_names:
+                free_names.append(v.name)
+    free_names.sort(key=lambda nm: [u.name for u in unknowns].index(nm))
+    return StructuredResult("solutions", {
+        **base, "status": _status_of(tuples, free_names),
+        "solutions": [(t, 1) for t in tuples], "free": free_names,
+    })
+
+
 def _roots_poly(M):
     """1×1 の行列（多項式 1 つ）= 0 の解を重複度つきで求める（実数解が先、小さい順）。"""
     if not isinstance(M, MatrixBase) or tuple(M.shape) != (1, 1):
@@ -394,18 +585,7 @@ def _roots_poly(M):
         found = {}
     if sum(found.values()) != degree:
         raise CalcInputError("この多項式の解は式で表せません", code="ROOTS_NOT_EXPRESSIBLE")
-
-    real, other = [], []
-    for value, mult in found.items():
-        value = simplify(value)
-        num = sympy.N(value, 30)
-        if abs(sympy.im(num)) < 1e-20:
-            real.append((float(sympy.re(num)), value, mult))
-        else:
-            other.append((round(float(sympy.re(num)), 12), -float(sympy.im(num)), value, mult))
-    real.sort(key=lambda t: t[0])
-    other.sort(key=lambda t: (t[0], t[1]))
-    items = [(v, m) for _, v, m in real] + [(v, m) for _, _, v, m in other]
+    items = _order_roots(found)
     return StructuredResult("roots", {
         "variable": var, "poly": expr, "degree": degree, "roots": items,
     })
@@ -542,6 +722,11 @@ def _validate_symbol_name(name, *, max_name_chars):
         )
 
 
+_FUNC_TYPES = frozenset({"operation-func", "analysis-func"})
+_EQUATION_FUNCS = frozenset({"solve"})   # 引数に「=」を書ける関数
+_MULTI_ARG_FUNCS = frozenset({"solve"})  # 引数を複数渡せる関数
+
+
 class _SymbolClassLatexPrinter(LatexPrinter):
     """宣言された記号だけを var-{kind} で包む。"""
 
@@ -575,38 +760,103 @@ class MatrixCalculator:
     def _scan_equals_commas(self):
         """「=」「,」の置き場所を調べる。式全体の「=」の位置（無ければ None）を返す。"""
         tokens = self.tokens
-        stack = []  # 各要素は [括弧が関数呼び出しか, 「=」の数]
+        stack = []  # 各要素は [関数名（関数呼び出しでなければ None）, 今の引数の「=」の数]
         top_equals = []
-        frame_counts = []
+        multi = False
+        not_allowed = False
+
+        def account(frame):
+            nonlocal multi, not_allowed
+            if frame[1] >= 2:
+                multi = True
+            elif frame[1] == 1 and frame[0] not in _EQUATION_FUNCS:
+                not_allowed = True
+
         for idx, token in enumerate(tokens):
             typ = token.get("type")
             content = str(token.get("content", ""))
-            if typ in {"operation-func", "analysis-func"} and content.endswith("("):
-                stack.append([True, 0])
+            if typ in _FUNC_TYPES and content.endswith("("):
+                stack.append([content[:-1], 0])
             elif typ == "paren" and content == "(":
-                is_call = idx > 0 and tokens[idx - 1].get("type") in {"operation-func", "analysis-func"} \
-                    and not str(tokens[idx - 1].get("content", "")).endswith("(")
-                stack.append([is_call, 0])
+                stack.append([self._call_name_before(idx), 0])
             elif typ == "paren" and content == ")":
                 if stack:
-                    frame_counts.append(stack.pop()[1])
+                    account(stack.pop())
             elif typ == "equals":
                 if stack:
                     stack[-1][1] += 1
                 else:
                     top_equals.append(idx)
             elif typ == "comma":
-                if not stack or not stack[-1][0]:
+                if not stack or stack[-1][0] is None:
                     raise CalcInputError(
                         "「,」は関数の引数の区切りにだけ使えます", code="COMMA_OUTSIDE_CALL"
                     )
-                raise CalcInputError("引数の数が違います", code="ARGUMENT_COUNT")
-        frame_counts.extend(f[1] for f in stack)
-        if len(top_equals) >= 2 or any(c >= 2 for c in frame_counts):
+                if stack[-1][0] not in _MULTI_ARG_FUNCS:
+                    raise CalcInputError("引数の数が違います", code="ARGUMENT_COUNT")
+                account(stack[-1])
+                stack[-1][1] = 0
+        for frame in stack:
+            account(frame)
+        if len(top_equals) >= 2 or multi:
             raise CalcInputError("「=」は 1 つの式に 1 個までです", code="EQUATION_MULTIPLE_EQUALS")
-        if any(c >= 1 for c in frame_counts):
+        if not_allowed:
             raise CalcInputError("ここには方程式を書けません", code="EQUATION_NOT_ALLOWED")
         return top_equals[0] if top_equals else None
+
+    def _call_name_before(self, idx):
+        """idx の「(」が関数呼び出しの括弧なら関数名、そうでなければ None。"""
+        if idx == 0:
+            return None
+        prev = self.tokens[idx - 1]
+        content = str(prev.get("content", ""))
+        if prev.get("type") in _FUNC_TYPES and not content.endswith("("):
+            return content
+        return None
+
+    def _rewrite_equations(self, tokens):
+        """solve の引数の「左辺 = 右辺」を __eq(左辺, 右辺) に書き換えたトークン列を返す。"""
+        out = []
+        stack = []  # [方程式を受け取る関数か, 今の引数の始まり, 「=」の位置]
+        original = self.tokens
+        self.tokens = tokens
+        try:
+            names = {i: self._call_name_before(i) for i, t in enumerate(tokens)
+                     if t.get("type") == "paren" and t.get("content") == "("}
+        finally:
+            self.tokens = original
+
+        def close_arg(frame):
+            if frame[2] is not None:
+                out.insert(frame[1], {"type": "analysis-func", "content": "__eq("})
+                out.append({"type": "paren", "content": ")"})
+
+        for idx, token in enumerate(tokens):
+            typ = token.get("type")
+            content = str(token.get("content", ""))
+            if typ in _FUNC_TYPES and content.endswith("("):
+                out.append(token)
+                stack.append([content[:-1] in _EQUATION_FUNCS, len(out), None])
+            elif typ == "paren" and content == "(":
+                out.append(token)
+                stack.append([names.get(idx) in _EQUATION_FUNCS, len(out), None])
+            elif typ == "paren" and content == ")":
+                if stack:
+                    frame = stack.pop()
+                    if frame[0]:
+                        close_arg(frame)
+                out.append(token)
+            elif typ == "equals" and stack and stack[-1][0] and stack[-1][2] is None:
+                stack[-1][2] = len(out)
+                out.append({"type": "comma", "content": ","})
+            elif typ == "comma" and stack and stack[-1][0]:
+                close_arg(stack[-1])
+                out.append(token)
+                stack[-1][1] = len(out)
+                stack[-1][2] = None
+            else:
+                out.append(token)
+        return out
 
     def _eval_value(self):
         """self.tokens を 1 つの式として評価し、整形前の値を返す。"""
@@ -785,10 +1035,15 @@ class MatrixCalculator:
 
     # トークンから式文字列に変換。symbol の位置には検証済みの名前だけを出す。
     def tokens_to_expr(self):
-        if any(self._is_vector_binop(token) for token in self.tokens):
-            rendered = self._render_vector_expr()
-        else:
-            rendered = self._join_token_parts()
+        original = self.tokens
+        self.tokens = self._rewrite_equations(original)
+        try:
+            if any(self._is_vector_binop(token) for token in self.tokens):
+                rendered = self._render_vector_expr()
+            else:
+                rendered = self._join_token_parts()
+        finally:
+            self.tokens = original
         return rendered.translate(_OP_NORMALIZE)
 
     def _is_vector_binop(self, token):
@@ -882,8 +1137,15 @@ class MatrixCalculator:
             next_index += 1
         if next_index < len(self.tokens) and self._is_close_paren(self.tokens[next_index]):
             return ("call", name, None), next_index + 1
-        arg, after = self._parse_prec(next_index, 0)
-        return ("call", name, arg), self._expect_close(after)
+        args = []
+        while True:
+            arg, after = self._parse_prec(next_index, 0)
+            args.append(arg)
+            if after < len(self.tokens) and self.tokens[after].get("type") == "comma":
+                next_index = after + 1
+                continue
+            break
+        return ("call", name, args), self._expect_close(after)
 
     def _infix_op(self, token):
         if token.get("type") != "binary-op":
@@ -916,7 +1178,7 @@ class MatrixCalculator:
         if kind == "call":
             if node[2] is None:
                 return f"{node[1]}()"
-            return f"{node[1]}({self._emit_expr(node[2])})"
+            return f"{node[1]}({', '.join(self._emit_expr(a) for a in node[2])})"
         op, left, right = node[1], node[2], node[3]
         if op in _VECTOR_BINOPS:
             return f"{_VECTOR_BINOPS[op]}({self._emit_expr(left)}, {self._emit_expr(right)})"
@@ -972,7 +1234,8 @@ class MatrixCalculator:
             "rref": lambda M: M.rref()[0],
             "det": lambda M: _sq(M).det(),
             "rank": lambda M: Integer(M.rank()),
-            "solve": _solve_augmented,
+            "solve": _solve_general,
+            "__eq": _make_equation,
             "lsq": _lsq_augmented,
             "gauss": _gauss,
             "roots": _roots_poly,
@@ -1250,6 +1513,42 @@ class MatrixCalculator:
             "basis": [b[0] for b in basis],
             "basisLatex": [b[1] for b in basis],
             "freeCount": len(basis),
+        }
+
+    def _plain_str(self, e):
+        if isinstance(e, Expr):
+            e = e.xreplace({I: Symbol("i")})
+        return str(e)
+
+    def _solutions_payload(self, p):
+        general = p.get("general")
+        if general is not None:
+            part_v, part_l = self._matrix_parts(general["particular"])
+            basis = [self._matrix_parts(v) for v in general["basis"]]
+            general = {
+                "particular": part_v,
+                "particularLatex": part_l,
+                "basis": [b[0] for b in basis],
+                "basisLatex": [b[1] for b in basis],
+            }
+        doprint = self._latex_printer.doprint
+        return {
+            "type": "solutions",
+            "equations": [f"{self._plain_str(l)} = {self._plain_str(r)}" for l, r in p["equations"]],
+            "equationsLatex": [f"{doprint(l)} = {doprint(r)}" for l, r in p["equations"]],
+            "unknowns": [u.name for u in p["unknowns"]],
+            "unknownsLatex": [doprint(u) for u in p["unknowns"]],
+            "status": p["status"],
+            "solutions": [
+                {
+                    "values": [self._to_user_str(v) for v in vals],
+                    "latex": [self._latex_of(v) for v in vals],
+                    "multiplicity": int(m),
+                }
+                for vals, m in p["solutions"]
+            ],
+            "free": list(p["free"]),
+            "general": general,
         }
 
     def _lsq_payload(self, elem):

@@ -44,7 +44,7 @@ _EXAMPLES = {
     "rank": ("rank(M1)", "数（階数）"),
     "null": ("null(M1)", "ベクトルの組（零空間の基底）"),
     "col": ("col(M1)", "ベクトルの組（列空間の基底）"),
-    "solve": ("solve(M1)", "解（一意解・無数の解・解なしのいずれか）"),
+    "solve": ("solve(x^2 = 2)", "解の組（一意・有限個・無数・解なし。重複度つき）"),
     "lsq": ("lsq(M1)", "最小二乗解（正規方程式と残差の二乗和つき）"),
     "gauss": ("gauss(M1)", "行の基本変形の手順（掃き出し法の途中経過と階数）"),
     "roots": ("roots(M1)", "式（多項式 = 0 のすべての解。重複度つき）"),
@@ -111,7 +111,8 @@ FUNCTIONS = [
     _f("null", "null", "matrix", 3, "analysis-func", "零空間の基底", group="階数・空間"),
     _f("col", "col", "matrix", 3, "analysis-func", "列空間の基底", group="階数・空間"),
     _f("solve", "solve", "equation", 0, "analysis-func",
-       "連立一次方程式（拡大係数行列 [A | b] を渡す）"),
+       "方程式を解く（式・連立・高次。solve(x^2 = 2) のように「=」で書く。"
+       "拡大係数行列 [A | b] を渡すと連立一次方程式）"),
     _f("lsq", "lsq", "equation", 0, "analysis-func",
        "最小二乗解（拡大係数行列 [A | b] を渡す。解が無くても誤差の二乗和が最小の x を返す）"),
     _f("gauss", "gauss", "equation", 0, "analysis-func",
