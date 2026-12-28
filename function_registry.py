@@ -111,8 +111,8 @@ FUNCTIONS = [
     _f("null", "null", "matrix", 3, "analysis-func", "零空間の基底", group="階数・空間"),
     _f("col", "col", "matrix", 3, "analysis-func", "列空間の基底", group="階数・空間"),
     _f("solve", "solve", "equation", 0, "analysis-func",
-       "方程式を解く（式・連立・高次。solve(x^2 = 2) のように「=」で書く。"
-       "拡大係数行列 [A | b] を渡すと連立一次方程式）"),
+       "連立一次方程式（拡大係数行列 [A | b] を渡す）。式・連立・高次の方程式も解ける"
+       "（solve(x^2 = 2) のように「=」で書く）"),
     _f("lsq", "lsq", "equation", 0, "analysis-func",
        "最小二乗解（拡大係数行列 [A | b] を渡す。解が無くても誤差の二乗和が最小の x を返す）"),
     _f("gauss", "gauss", "equation", 0, "analysis-func",
