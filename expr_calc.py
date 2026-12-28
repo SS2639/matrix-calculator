@@ -1,5 +1,6 @@
 import ast
 import keyword
+import sympy
 import re
 from dataclasses import dataclass
 
@@ -292,6 +293,7 @@ RESULT_KINDS = {
     "solve": lambda calc, parts: calc._solve_payload(parts),
     "lsq": lambda calc, parts: calc._lsq_payload(parts),
     "gauss": lambda calc, parts: calc._gauss_payload(parts),
+    "roots": lambda calc, parts: calc._roots_payload(parts),
     "basis": _fmt_basis,
 }
 
@@ -366,6 +368,47 @@ def _lsq_augmented(aug):
     parts["normal"] = normal
     parts["residual"] = residual
     return StructuredResult("lsq", parts)
+
+
+def _roots_poly(M):
+    """1×1 の行列（多項式 1 つ）= 0 の解を重複度つきで求める（実数解が先、小さい順）。"""
+    if not isinstance(M, MatrixBase) or tuple(M.shape) != (1, 1):
+        raise CalcInputError("1×1 の行列（多項式 1 つ）を入力してください", code="ROOTS_SHAPE")
+    expr = sympy.expand(M[0, 0])
+    free = sorted(expr.free_symbols, key=lambda s: s.name)
+    if not free:
+        raise CalcInputError("独立変数を含む多項式を入力してください", code="ROOTS_NO_VARIABLE")
+    if len(free) > 1:
+        raise CalcInputError("独立変数が 2 つ以上あります", code="ROOTS_MULTIPLE_VARIABLES")
+    var = free[0]
+    if not expr.is_polynomial(var):
+        raise CalcInputError("多項式ではありません", code="ROOTS_NOT_POLYNOMIAL")
+    try:
+        poly = sympy.Poly(expr, var)
+    except Exception as e:
+        raise CalcInputError("多項式ではありません", code="ROOTS_NOT_POLYNOMIAL") from e
+    degree = poly.degree()
+    try:
+        found = sympy.roots(poly)
+    except Exception:
+        found = {}
+    if sum(found.values()) != degree:
+        raise CalcInputError("この多項式の解は式で表せません", code="ROOTS_NOT_EXPRESSIBLE")
+
+    real, other = [], []
+    for value, mult in found.items():
+        value = simplify(value)
+        num = sympy.N(value, 30)
+        if abs(sympy.im(num)) < 1e-20:
+            real.append((float(sympy.re(num)), value, mult))
+        else:
+            other.append((round(float(sympy.re(num)), 12), -float(sympy.im(num)), value, mult))
+    real.sort(key=lambda t: t[0])
+    other.sort(key=lambda t: (t[0], t[1]))
+    items = [(v, m) for _, v, m in real] + [(v, m) for _, _, v, m in other]
+    return StructuredResult("roots", {
+        "variable": var, "poly": expr, "degree": degree, "roots": items,
+    })
 
 
 def _gauss(M):
@@ -828,6 +871,7 @@ class MatrixCalculator:
             "solve": _solve_augmented,
             "lsq": _lsq_augmented,
             "gauss": _gauss,
+            "roots": _roots_poly,
             "charpoly": _charpoly,
             "diag": _diagonalize,
             "null": _null_basis,
@@ -1113,6 +1157,20 @@ class MatrixCalculator:
         out["residual"] = self._to_user_str(elem["residual"])
         out["residualLatex"] = self._latex_of(elem["residual"])
         return out
+
+    def _roots_payload(self, elem):
+        poly = elem["poly"]
+        return {
+            "type": "roots",
+            "variable": str(elem["variable"]),
+            "poly": str(poly),
+            "polyLatex": self._latex_printer.doprint(poly),
+            "degree": int(elem["degree"]),
+            "roots": [
+                {"value": self._to_user_str(v), "latex": self._latex_of(v), "multiplicity": int(m)}
+                for v, m in elem["roots"]
+            ],
+        }
 
     def _gauss_op_latex(self, op):
         i = op["i"]

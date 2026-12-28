@@ -14,13 +14,13 @@ const RESERVED_SYMBOL_NAMES = new Set([
   "asin", "acos", "atan", "sinh", "cosh", "tanh", "asinh", "acosh",
   "atanh", "det", "tr", "norm", "t", "H", "inv", "LU",
   "QR", "SVD", "jord", "diag", "eig", "charpoly", "rref", "rank",
-  "null", "col", "solve", "lsq", "gauss", "grad", "div", "rot",
-  "laplacian", "E", "Float", "Integer", "Rational", "cross", "dot", "i",
-  "pi", "False", "None", "True", "and", "as", "assert", "async",
-  "await", "break", "class", "continue", "def", "del", "elif", "else",
-  "except", "finally", "for", "from", "global", "if", "import", "in",
-  "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return",
-  "try", "while", "with", "yield",
+  "null", "col", "solve", "lsq", "gauss", "roots", "grad", "div",
+  "rot", "laplacian", "E", "Float", "Integer", "Rational", "cross", "dot",
+  "i", "pi", "False", "None", "True", "and", "as", "assert",
+  "async", "await", "break", "class", "continue", "def", "del", "elif",
+  "else", "except", "finally", "for", "from", "global", "if", "import",
+  "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise",
+  "return", "try", "while", "with", "yield",
   // END GENERATED: reserved
 ]);
 

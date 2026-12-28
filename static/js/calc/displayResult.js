@@ -279,6 +279,23 @@ function renderResultItem(tokens, item, matricesContainer, options = {}) {
       body.appendChild(createTextDiv(`階数: ${item.rank}`));
       break;
 
+    case "roots": {
+      appendEquation(body, tokens, { symbolNames: options.symbolNames });
+      const head = document.createElement("div");
+      head.className = "result-equation";
+      appendLatexOrText(head, `${item.polyLatex} = 0 ${texText("の解")}`, `${item.poly} = 0 の解`);
+      body.appendChild(head);
+      (item.roots || []).forEach((root) => {
+        const row = document.createElement("div");
+        row.className = "result-equation";
+        const mult = root.multiplicity > 1 ? ` ${texText(`（重複度 ${root.multiplicity}）`)}` : "";
+        const fallback = `${item.variable} = ${root.value}${root.multiplicity > 1 ? `（重複度 ${root.multiplicity}）` : ""}`;
+        appendLatexOrText(row, `${item.variable} = ${root.latex}${mult}`, fallback);
+        body.appendChild(row);
+      });
+      break;
+    }
+
     case "error":
       resultGroup.classList.add("error");
       appendErrorRow(body, tokens, item, resolveMatrixNameById, options.symbolNames, item.code);
@@ -430,6 +447,14 @@ export function buildResultLatex(tokens, item, symbolNames) {
         lines.push(step.matrixLatex ?? "");
       });
       lines.push(texText(`階数 ${item.rank}`));
+      return lines.join("\n");
+    }
+    case "roots": {
+      const lines = [left, `${item.polyLatex ?? ""} = 0 ${texText("の解")}`];
+      (item.roots || []).forEach((root) => {
+        const mult = root.multiplicity > 1 ? ` ${texText(`（重複度 ${root.multiplicity}）`)}` : "";
+        lines.push(`${item.variable} = ${root.latex ?? ""}${mult}`);
+      });
       return lines.join("\n");
     }
     case "eig": {
