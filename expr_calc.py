@@ -1370,7 +1370,9 @@ class MatrixCalculator:
                 prev = toks[idx - 1] if idx > 0 else {}
                 nxt = toks[idx + 1] if idx + 1 < len(toks) else {}
                 prev_ok = (prev.get("type") in _FUNC_TYPES and prev.get("content") == "solve(") \
-                    or prev.get("type") == "comma"
+                    or prev.get("type") == "comma" \
+                    or (prev.get("type") == "paren" and prev.get("content") == "("
+                        and idx > 1 and self._call_name_before(idx - 1) == "solve")
                 next_ok = nxt.get("type") == "comma" or (
                     nxt.get("type") == "paren" and nxt.get("content") == ")")
                 ok = prev_ok and next_ok
