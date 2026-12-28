@@ -1474,7 +1474,8 @@ class MatrixCalculator:
             parts = normalized.split("=")
             if len(parts) > 2:
                 raise CalcInputError("「=」は 1 つの式に 1 個までです", code="EQUATION_MULTIPLE_EQUALS")
-            return _EQ(self._parse_matrix_cell(parts[0]), self._parse_matrix_cell(parts[1]))
+            return _EQ(self._parse_matrix_cell(parts[0].strip()), self._parse_matrix_cell(parts[1].strip()))
+        normalized = normalized.strip()
         self.check_syntax(normalized)
         cell_env = dict(_SCALAR_MATH)
         cell_env.update(self._symbol_objects)
