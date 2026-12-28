@@ -121,8 +121,11 @@ def test_registry_matches_buttons():
 
 
 def test_reserved_names_unchanged():
-    # 024・025 で lsq・gauss が足される（それ以外は変えない）
-    assert registry().reserved_names() - {"lsq", "gauss"} == CURRENT_RESERVED
+    # 元からあるものは変えない。あとの機能で関数が足されるのは許す（I-031）
+    reg = registry()
+    names = reg.reserved_names()
+    assert CURRENT_RESERVED <= names
+    assert names - CURRENT_RESERVED <= {f["name"] for f in reg.FUNCTIONS}
 
 
 def test_server_uses_registry():
@@ -131,8 +134,8 @@ def test_server_uses_registry():
 
 
 def test_project_md_lists_all_reserved():
-    # 024・025 で lsq・gauss が足される（それ以外は変えない）
-    assert project_reserved() - {"lsq", "gauss"} == CURRENT_RESERVED
+    # 元からあるものは変えない。あとの機能で関数が足されるのは許す（I-031）
+    assert CURRENT_RESERVED <= project_reserved()
     assert project_reserved() == registry().reserved_names()
 
 
@@ -144,6 +147,7 @@ def test_generated_files_in_sync():
 @pytest.mark.keep
 def test_button_count_and_titles_unchanged():
     btns = [b for tab in panels().values() for b in tab]
-    # 024・025 で方程式タブに lsq・gauss が足される（それ以外の 49 個は変えない）
-    assert len([b for b in btns if b["name"] not in ("lsq", "gauss")]) == 49
+    # 元からあるものは変えない。あとの機能で関数が足されるのは許す（I-031）
+    added = registry().reserved_names() - CURRENT_RESERVED
+    assert len([b for b in btns if b["name"] not in added]) == 49
     assert next(b for b in btns if b["name"] == "charpoly")["title"] == "特性多項式"

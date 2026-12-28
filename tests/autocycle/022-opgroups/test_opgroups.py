@@ -201,18 +201,26 @@ GROUPS = [
 
 
 def test_opgroups_matrix_groups():
+    # 元からあるものは変えない。あとの機能で関数が足されるのは許す（I-031）
     groups = pad().panels["matrix"]["groups"]
-    assert [(g["title"], g["ops"]) for g in groups] == GROUPS
+    titles = [g["title"] for g in groups]
+    assert [t for t in titles if t in dict(GROUPS)] == [t for t, _ in GROUPS]
+    for g in groups:
+        if g["title"] in dict(GROUPS):
+            old = dict(GROUPS)[g["title"]]
+            assert [o for o in g["ops"] if o in old] == old, g
 
 
 def test_opgroups_all_matrix_buttons_in_groups():
+    # 元からあるものは変えない。あとの機能で関数が足されるのは許す（I-031）
     m = pad().panels["matrix"]
-    assert m["ops"] == [op for _, ops in GROUPS for op in ops]
+    assert m["ops"] == [op for g in m["groups"] for op in g["ops"]]
+    assert {op for _, ops in GROUPS for op in ops} <= set(m["ops"])
 
 
 def test_opgroups_accessible_names():
     groups = pad().panels["matrix"]["groups"]
-    assert len(groups) == len(GROUPS)
+    assert len(groups) >= len(GROUPS)
     for g in groups:
         assert g["role"] == "group", g
         assert g["label"] == g["title"], g

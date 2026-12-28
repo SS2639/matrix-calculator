@@ -206,9 +206,9 @@ def test_eqtab_tab_order_and_label():
 def test_eqtab_solve_moved():
     panels = pad().panels
     assert "equation" in panels
-    # 024・025 で lsq・gauss が solve のあとに足される
+    # 元からあるものは変えない。あとの機能で関数が足されるのは許す（I-031）
     ops = panels["equation"]["ops"]
-    assert ops[0] == "solve" and set(ops) <= {"solve", "lsq", "gauss"}
+    assert ops[0] == "solve" and ops.count("solve") == 1
     assert "solve" not in panels["matrix"]["ops"]
 
 
@@ -234,4 +234,5 @@ def test_eqtab_click_tab_shows_solve(browser):
 @pytest.mark.keep
 def test_eqtab_matrix_others_stay():
     ops = pad().panels["matrix"]["ops"]
-    assert sorted(o for o in ops if o != "solve") == sorted(MATRIX_OTHERS)
+    # 元からあるものは変えない。あとの機能で関数が足されるのは許す（I-031）
+    assert set(MATRIX_OTHERS) <= set(ops) and "solve" not in ops
