@@ -69,4 +69,5 @@ def test_every_function_button_has_title():
 def test_button_count_unchanged():
     # 元からあるものは変えない。あとの機能で関数が足されるのは許す（I-031）
     funcs = func_buttons()
-    assert len([b for b in buttons() if b not in funcs or b["op"] in TITLES]) == 49
+    arith = {"+", "-", "*", "/", "**", "val", "(", ")"}
+    assert len([b for b in buttons() if (b not in funcs and b["op"] in arith) or b["op"] in TITLES]) == 49

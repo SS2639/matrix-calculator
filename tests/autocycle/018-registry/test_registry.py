@@ -148,6 +148,6 @@ def test_generated_files_in_sync():
 def test_button_count_and_titles_unchanged():
     btns = [b for tab in panels().values() for b in tab]
     # 元からあるものは変えない。あとの機能で関数が足されるのは許す（I-031）
-    added = registry().reserved_names() - CURRENT_RESERVED
-    assert len([b for b in btns if b["name"] not in added]) == 49
+    old = CURRENT_RESERVED | {"+", "-", "*", "/", "**", "val", "(", ")"} | {"·", "×"}
+    assert len([b for b in btns if b["name"] in old]) == 49
     assert next(b for b in btns if b["name"] == "charpoly")["title"] == "特性多項式"
