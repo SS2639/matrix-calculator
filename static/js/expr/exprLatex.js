@@ -38,7 +38,11 @@ function scalarNameLatex(name, names) {
 function scalarNodeLatex(node, names) {
   if (!node) return null;
   if (node.k === "num") return node.v;
-  if (node.k === "name") return scalarNameLatex(node.v, names);
+  if (node.k === "name") {
+    const base = scalarNameLatex(node.v, names);
+    if (base == null) return null;
+    return `${base}${"'".repeat(node.primes ?? 0)}`;
+  }
   if (node.k === "empty") return "()";
   if (node.k === "group") {
     const inner = scalarNodeLatex(node.x, names);
@@ -67,7 +71,8 @@ function scalarNodeLatex(node, names) {
       if (latex == null) return null;
       args.push(latex);
     }
-    return `\\operatorname{${name}}(${args.join(", ")})`;
+    const primes = "'".repeat(node.callee.primes ?? 0);
+    return `\\operatorname{${name}}${primes}(${args.join(", ")})`;
   }
   return null;
 }

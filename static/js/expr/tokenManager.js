@@ -270,6 +270,11 @@ export class TokenManager {
       this.bar?.focus({ preventScroll: true });
       return;
     }
+    if (op === "′") {
+      if (this.literalDraft != null) this.appendDraftChar("′");
+      this.bar?.focus({ preventScroll: true });
+      return;
+    }
     const r = this.commitLiteralDraft();
     if (!r.ok) {
       this.bar?.focus({ preventScroll: true });
@@ -425,6 +430,7 @@ function scalarDraftChar(event) {
   if (event.code === "NumpadMultiply") return "*";
   if (event.code === "NumpadDivide") return "/";
   if (event.key === " ") return " ";
+  if (event.key === "'") return "′";
   if (/^[0-9A-Za-z.+*/()\-]$/.test(event.key)) return event.key;
   return null;
 }

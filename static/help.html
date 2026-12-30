@@ -63,6 +63,7 @@
 <h3>＜独立変数＞</h3>
 <p>独立変数欄に名前を書きます。区切りは改行、空白、カンマで、欄の文字のまま残ります。最初は <code>x, y, z</code> が入っています。式へ入れるには <code>val</code> を開いて名前を打ちます。</p>
 <p>微分方程式の未知の関数は <code>y(x)</code> の形で宣言します（<code>x</code> は自動で独立変数になります）。式では <code>y</code>（y(x)）、<code>y(0)</code>（その点の値）、<code>y′</code> または <code>y'</code>（1 階の微分）、<code>y′′</code> <code>y''</code> <code>y″</code>（2 階の微分）、<code>y′(0)</code>（微分の点での値）と書けます。<code>′</code> は宣言した関数にだけ付けられ、ほかに付けると <code>PRIME_NOT_FUNCTION</code> のエラーになります。例: <code>dsolve(y′′ + y = 0)</code> は一般解（任意定数 C1, C2 つき）、<code>dsolve(y′′ + y = 0, y(0) = 1, y′(0) = 0)</code> は初期条件つきの解です。解を式で表せないときは <code>DSOLVE_NOT_EXPRESSIBLE</code> になります。</p>
+<p>未知の関数は <code>y(x)</code> のように空白を挟まず書きます（例: <code>x, y(x)</code>）。<code>val</code> を開いたあと、四則演算タブの <code>′</code> ボタンかキー <code>'</code> で名前の後ろに微分の記号を付けます（例: <code>y′′ + y</code>）。</p>
 <p><code>sqrt</code> <code>exp</code> <code>log</code> <code>abs</code> <code>sin</code> <code>cos</code> <code>tan</code> <code>asin</code> <code>acos</code> <code>atan</code> <code>sinh</code> <code>cosh</code> <code>tanh</code> <code>asinh</code> <code>acosh</code> <code>atanh</code> <code>pi</code> <code>E</code> <code>i</code> は独立変数名にできません。</p>
 
 <h3>＜行列入力＞</h3>

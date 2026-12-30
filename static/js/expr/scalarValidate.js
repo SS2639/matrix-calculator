@@ -135,7 +135,16 @@ class ScalarParser {
       const start = this.i;
       this.i += 1;
       while (/[A-Za-z0-9_]/.test(this.peek())) this.i += 1;
-      return this.parseCalls({ k: "name", v: this.text.slice(start, this.i) });
+      const nameText = this.text.slice(start, this.i);
+      let primes = 0;
+      for (;;) {
+        const ch = this.peek();
+        if (ch === "′" || ch === "'") primes += 1;
+        else if (ch === "″") primes += 2;
+        else break;
+        this.i += 1;
+      }
+      return this.parseCalls({ k: "name", v: nameText, primes });
     }
     if (/[0-9]/.test(this.peek()) || this.peek() === ".") return this.parseNumber();
     return null;

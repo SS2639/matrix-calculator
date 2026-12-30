@@ -270,7 +270,13 @@ function renderResultItem(tokens, item, matricesContainer, options = {}) {
         break;
       }
       if (item.status === "infinite") {
-        body.appendChild(createTextDiv(`解は無数にあります（自由な未知数: ${(item.free || []).join(", ")}）`));
+        const freeNames = item.free || [];
+        const isConstant = freeNames.length > 0 && freeNames.every((f) => !(item.unknowns || []).includes(f));
+        body.appendChild(createTextDiv(
+          isConstant
+            ? `一般解（任意定数: ${freeNames.join(", ")}）`
+            : `解は無数にあります（自由な未知数: ${freeNames.join(", ")}）`,
+        ));
       }
       (item.solutions || []).forEach((sol) => {
         const row = document.createElement("div");
@@ -476,7 +482,10 @@ export function buildResultLatex(tokens, item, symbolNames) {
           const k = (item.unknowns || []).indexOf(f);
           return k >= 0 ? (item.unknownsLatex || [])[k] : f;
         });
-        lines.push(`${texText("解は無数にあります（自由な未知数: ")}${names.join(",\\ ")}${texText("）")}`);
+        const isConstant = (item.free || []).length > 0 &&
+          (item.free || []).every((f) => !(item.unknowns || []).includes(f));
+        const lead = isConstant ? "一般解（任意定数: " : "解は無数にあります（自由な未知数: ";
+        lines.push(`${texText(lead)}${names.join(",\\ ")}${texText("）")}`);
       }
       (item.solutions || []).forEach((sol) => {
         const eqs = (item.unknownsLatex || []).map((u, k) => `${u} = ${(sol.latex || [])[k] ?? ""}`).join(",\\ ");
