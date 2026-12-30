@@ -10,6 +10,7 @@ from sympy import (
     sinh, cosh, tanh, asinh, acosh, atanh,
     I, pi, E, Symbol, Expr, MatrixBase, oo, zoo, nan, Integer, Float, Rational,
 )
+from sympy.core.function import AppliedUndef
 from sympy.matrices.common import NonInvertibleMatrixError
 from sympy.parsing.sympy_parser import parse_expr, standard_transformations, auto_symbol
 from sympy.printing.latex import LatexPrinter
@@ -710,9 +711,27 @@ def parse_declared_symbol_names(symbol_table, *, max_count, max_name_chars):
                 f"独立変数 {key} の定義が不正です",
                 code="INVALID_SYMBOL_TABLE",
             )
-        if spec.get("kind") != "scalar":
+        kind = spec.get("kind")
+        if kind == "function":
+            of = spec.get("of")
+            if not isinstance(of, str) or not of.strip():
+                raise CalcInputError(
+                    f"関数 {key} の変数（of）を文字で指定してください",
+                    code="INVALID_SYMBOL_TABLE",
+                )
+            of = of.strip()
+            _validate_symbol_name(of, max_name_chars=max_name_chars)
+            if of == key:
+                raise CalcInputError(
+                    f"独立変数名が不正です: {key}",
+                    code="INVALID_SYMBOL_NAME",
+                )
+            seen.add(key)
+            names.append(f"{key}({of})")
+            continue
+        if kind != "scalar":
             raise CalcInputError(
-                f"独立変数 {key} の種類は scalar のみです",
+                f"独立変数 {key} の種類は scalar か function のみです",
                 code="SYMBOL_KIND_UNSUPPORTED",
             )
         seen.add(key)
@@ -743,8 +762,26 @@ def _validate_symbol_name(name, *, max_name_chars):
 
 
 _FUNC_TYPES = frozenset({"operation-func", "analysis-func"})
-_EQUATION_FUNCS = frozenset({"solve"})   # 引数に「=」を書ける関数
-_MULTI_ARG_FUNCS = frozenset({"solve"})  # 引数を複数渡せる関数
+_EQUATION_FUNCS = frozenset({"solve", "dsolve"})   # 引数に「=」を書ける関数
+_MULTI_ARG_FUNCS = frozenset({"solve", "dsolve"})  # 引数を複数渡せる関数
+
+# 宣言した関数 y(x) と「′」
+_FUNC_DECL_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_]*)\(([A-Za-z][A-Za-z0-9_]*)\)$")
+_IDENT_PRIME_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)([′″'’]*)")
+_PRIME_CHARS = "′″'’"
+_CONSTANT_RE = re.compile(r"^C[0-9]+$")
+
+
+def _derivative_at(func, var, order):
+    """order 階の微分 d^n y/dx^n を返す関数。引数が x ならそのまま、点なら x = 点 を代入する。"""
+    def at(point):
+        if isinstance(point, MatrixBase):
+            if tuple(point.shape) != (1, 1):
+                raise CalcInputError("点は数か式にしてください", code="EQUATION_NOT_SCALAR")
+            point = point[0, 0]
+        d = sympy.Derivative(func(var), (var, order))
+        return d if point == var else d.subs(var, point)
+    return at
 
 
 class _SymbolClassLatexPrinter(LatexPrinter):
@@ -772,10 +809,208 @@ class MatrixCalculator:
         if declared_names is None:
             declared_names = ()
         self.declared_names = tuple(declared_names)
-        self._symbol_objects = {name: Symbol(name) for name in self.declared_names}
+        # "y(x)" の形の名前は関数、それ以外は独立変数。関数の変数 x は自動で宣言する
+        self._functions = {}
+        scalars = []
+        for name in self.declared_names:
+            m = _FUNC_DECL_RE.fullmatch(name)
+            if m:
+                self._functions[m.group(1)] = m.group(2)
+            else:
+                scalars.append(name)
+        for of in self._functions.values():
+            if of not in scalars:
+                scalars.append(of)
+        scalars = [n for n in scalars if n not in self._functions]
+        self._prime_orders = set()
+        self._symbol_objects = {name: Symbol(name) for name in scalars}
         self._latex_printer = _SymbolClassLatexPrinter(
-            {name: "scalar" for name in self.declared_names}
+            {name: "scalar" for name in scalars}
         )
+
+    def _rewrite_functions(self, text):
+        """宣言した関数 y と「′」を、評価できる名前（__F_y・__Dn_y）に書き換える。"""
+        funcs = self._functions
+
+        def sub(m):
+            name, primes = m.group(1), m.group(2)
+            if name not in funcs:
+                if primes:
+                    raise CalcInputError(
+                        "′ は y(x) のように宣言した関数にだけ付けられます",
+                        code="PRIME_NOT_FUNCTION",
+                    )
+                return m.group(0)
+            called = text[m.end():].lstrip().startswith("(")
+            order = sum(2 if c == "″" else 1 for c in primes)
+            if order == 0:
+                return f"__F_{name}" if called else f"__F_{name}({funcs[name]})"
+            self._prime_orders.add((name, order))
+            return f"__D{order}_{name}" if called else f"__D{order}_{name}({funcs[name]})"
+
+        out = _IDENT_PRIME_RE.sub(sub, text)
+        if any(c in out for c in _PRIME_CHARS):
+            raise CalcInputError(
+                "′ は y(x) のように宣言した関数にだけ付けられます",
+                code="PRIME_NOT_FUNCTION",
+            )
+        return out
+
+    def _function_env(self):
+        env = {}
+        for name, of in self._functions.items():
+            var = self._symbol_objects[of]
+            func = sympy.Function(name)
+            env[f"__F_{name}"] = func
+            for fname, order in self._prime_orders:
+                if fname == name:
+                    env[f"__D{order}_{name}"] = _derivative_at(func, var, order)
+        return env
+
+    def _dsolve(self, *args):
+        """dsolve(微分方程式, 初期条件, …)。"""
+        items = []
+        for a in args:
+            if _is_equation_matrix(a):
+                for cell in a:
+                    if isinstance(cell, _EQ):
+                        items.append(_Equation(_equation_side(cell.args[0]), _equation_side(cell.args[1])))
+                    else:
+                        items.append(_Equation(_equation_side(cell), Integer(0)))
+                continue
+            if isinstance(a, MatrixBase):
+                if tuple(a.shape) != (1, 1):
+                    raise CalcInputError(
+                        "y′ のように、宣言した関数の微分を含む方程式を入力してください",
+                        code="DSOLVE_NOT_ODE",
+                    )
+                a = a[0, 0]
+            items.append(a if isinstance(a, _Equation) else _Equation(_equation_side(a), Integer(0)))
+        if not items:
+            raise CalcInputError("引数の数が違います", code="ARGUMENT_COUNT")
+
+        not_ode = CalcInputError(
+            "y′ のように、宣言した関数の微分を含む方程式を入力してください",
+            code="DSOLVE_NOT_ODE",
+        )
+        too_many = CalcInputError("微分方程式は 1 本だけ入力してください", code="DSOLVE_TOO_MANY")
+        bad_cond = CalcInputError(
+            "初期条件は y(0) = 1 や y′(0) = 0 の形で書いてください", code="DSOLVE_BAD_CONDITION"
+        )
+        declared = set(self._functions)
+
+        def applied(expr):
+            return [f for f in expr.atoms(AppliedUndef) if f.func.__name__ in declared]
+
+        def deriv_funcs(expr):
+            return {d.expr.func.__name__ for d in expr.atoms(sympy.Derivative)
+                    if isinstance(d.expr, AppliedUndef) and d.expr.func.__name__ in declared}
+
+        ode_l, ode_r = items[0].lhs, items[0].rhs
+        ode = ode_l - ode_r
+        dfs = deriv_funcs(ode)
+        if not dfs:
+            raise not_ode
+        if len({f.func.__name__ for f in applied(ode)}) >= 2:
+            raise too_many
+        fname = next(iter(dfs))
+        var = self._symbol_objects[self._functions[fname]]
+        func = sympy.Function(fname)
+
+        def condition_of(eq):
+            """(階数, 点, 値) を返す。初期条件の形でなければ None。"""
+            lhs = eq.lhs
+            if isinstance(lhs, AppliedUndef) and lhs.func.__name__ in declared:
+                order, name, point = 0, lhs.func.__name__, lhs.args[0] if len(lhs.args) == 1 else None
+            elif isinstance(lhs, sympy.Subs) and len(lhs.variables) == 1 \
+                    and isinstance(lhs.expr, sympy.Derivative) \
+                    and isinstance(lhs.expr.expr, AppliedUndef) \
+                    and lhs.expr.expr.func.__name__ in declared:
+                d = lhs.expr
+                order = sum(int(c) for _, c in d.variable_count)
+                name, point = d.expr.func.__name__, lhs.point[0]
+            else:
+                return None
+            if point is None:
+                return None
+            if point.atoms(AppliedUndef):
+                return None
+            return order, name, point
+
+        conditions = []
+        for eq in items[1:]:
+            cond = condition_of(eq)
+            if cond is None:
+                if deriv_funcs(eq.lhs - eq.rhs):
+                    raise too_many
+                raise bad_cond
+            order, name, point = cond
+            rhs = eq.rhs
+            if name != fname or point.has(var) or rhs.atoms(AppliedUndef, sympy.Derivative) or rhs.has(var):
+                raise bad_cond
+            conditions.append((order, point, rhs))
+
+        # 一般解
+        try:
+            general = sympy.dsolve(ode, func(var))
+        except CalcInputError:
+            raise
+        except Exception:
+            raise CalcInputError("この微分方程式の解は式で表せません", code="DSOLVE_NOT_EXPRESSIBLE")
+        branches = list(general) if isinstance(general, (list, tuple)) else [general]
+        exprs = []
+        for b in branches:
+            if not isinstance(b, sympy.Equality) or b.lhs != func(var):
+                raise CalcInputError("この微分方程式の解は式で表せません", code="DSOLVE_NOT_EXPRESSIBLE")
+            rhs = b.rhs
+            if (rhs.has(sympy.Integral) or rhs.has(sympy.CRootOf) or rhs.has(sympy.Order)
+                    or rhs.atoms(AppliedUndef)):
+                raise CalcInputError("この微分方程式の解は式で表せません", code="DSOLVE_NOT_EXPRESSIBLE")
+            exprs.append(rhs)
+
+        # 初期条件で任意定数を決める
+        if conditions:
+            narrowed = []
+            for expr in exprs:
+                consts = sorted(
+                    (s for s in expr.free_symbols if _CONSTANT_RE.fullmatch(s.name)),
+                    key=lambda s: int(s.name[1:]),
+                )
+
+                def cond_value(e, order, point):
+                    d = sympy.diff(e, var, order) if order else e
+                    return d.subs(var, point)
+
+                eqs = [cond_value(expr, o, p) - r for o, p, r in conditions]
+                try:
+                    cands = sympy.solve(eqs, consts, dict=True) if consts else [{}]
+                except Exception:
+                    raise CalcInputError(
+                        "この微分方程式の解は式で表せません", code="DSOLVE_NOT_EXPRESSIBLE"
+                    )
+                for cand in cands:
+                    new = expr.subs(cand)
+                    ok = True
+                    for o, p, r in conditions:
+                        if self._zero_state(cond_value(new, o, p) - r) is False:
+                            ok = False
+                            break
+                    if ok and new not in narrowed:
+                        narrowed.append(new)
+            exprs = narrowed
+
+        consts_left = set()
+        for e in exprs:
+            consts_left |= {s for s in e.free_symbols if _CONSTANT_RE.fullmatch(s.name)}
+        free = [s.name for s in sorted(consts_left, key=lambda s: int(s.name[1:]))]
+        return StructuredResult("solutions", {
+            "equations": [(it.lhs, it.rhs) for it in items],
+            "unknowns": [Symbol(fname)],
+            "status": _status_of(exprs, free),
+            "solutions": [([e], 1) for e in exprs],
+            "free": free,
+            "general": None,
+        })
 
     def _scan_equals_commas(self):
         """「=」「,」の置き場所を調べる。式全体の「=」の位置（無ければ None）を返す。"""
@@ -1091,7 +1326,7 @@ class MatrixCalculator:
             content = str(content)
         normalized = content.translate(_OP_NORMALIZE)
         self._parse_matrix_cell(normalized)
-        return f"({normalized})"
+        return f"({self._rewrite_functions(normalized)})"
 
     def _render_vector_expr(self):
         node, index = self._parse_prec(0, 0)
@@ -1210,6 +1445,8 @@ class MatrixCalculator:
         if not isinstance(raw, str) or raw.strip() == "":
             raw = token.get("content", "")
         name = raw.strip() if isinstance(raw, str) else str(raw).strip()
+        if name in self._functions:
+            return f"__F_{name}({self._functions[name]})"
         if name not in self._symbol_objects:
             raise CalcInputError(
                 f"未宣言の独立変数です: {name}",
@@ -1256,6 +1493,7 @@ class MatrixCalculator:
             "det": lambda M: _sq(M).det(),
             "rank": lambda M: Integer(M.rank()),
             "solve": _solve_general,
+            "dsolve": self._dsolve,
             "__eq": _make_equation,
             "lsq": _lsq_augmented,
             "gauss": _gauss,
@@ -1303,6 +1541,7 @@ class MatrixCalculator:
             },
         }
         env.update(self._symbol_objects)
+        env.update(self._function_env())
         return env
 
     def _require_coordinates(self):
@@ -1369,10 +1608,12 @@ class MatrixCalculator:
             if ok:
                 prev = toks[idx - 1] if idx > 0 else {}
                 nxt = toks[idx + 1] if idx + 1 < len(toks) else {}
-                prev_ok = (prev.get("type") in _FUNC_TYPES and prev.get("content") == "solve(") \
+                prev_content = str(prev.get("content", ""))
+                prev_ok = (prev.get("type") in _FUNC_TYPES and prev_content.endswith("(")
+                           and prev_content[:-1] in _EQUATION_FUNCS) \
                     or prev.get("type") == "comma" \
-                    or (prev.get("type") == "paren" and prev.get("content") == "("
-                        and idx > 1 and self._call_name_before(idx - 1) == "solve")
+                    or (prev.get("type") == "paren" and prev_content == "("
+                        and idx > 1 and self._call_name_before(idx - 1) in _EQUATION_FUNCS)
                 next_ok = nxt.get("type") == "comma" or (
                     nxt.get("type") == "paren" and nxt.get("content") == ")")
                 ok = prev_ok and next_ok
@@ -1432,6 +1673,14 @@ class MatrixCalculator:
                                     row=row_index,
                                     col=col_index,
                                 ) from e
+                            if e.code == "PRIME_NOT_FUNCTION":
+                                raise CalcInputError(
+                                    str(e),
+                                    code=e.code,
+                                    matrixId=mid,
+                                    row=row_index,
+                                    col=col_index,
+                                ) from e
                             if e.code == "UNKNOWN_SYMBOL":
                                 raise CalcInputError(
                                     str(e),
@@ -1477,10 +1726,11 @@ class MatrixCalculator:
             if len(parts) > 2:
                 raise CalcInputError("「=」は 1 つの式に 1 個までです", code="EQUATION_MULTIPLE_EQUALS")
             return _EQ(self._parse_matrix_cell(parts[0].strip()), self._parse_matrix_cell(parts[1].strip()))
-        normalized = normalized.strip()
+        normalized = self._rewrite_functions(normalized.strip())
         self.check_syntax(normalized)
         cell_env = dict(_SCALAR_MATH)
         cell_env.update(self._symbol_objects)
+        cell_env.update(self._function_env())
         self._reject_unknown_names(normalized, set(cell_env))
         return parse_expr(
             normalized,
