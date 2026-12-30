@@ -296,6 +296,9 @@ function renderResultItem(tokens, item, matricesContainer, options = {}) {
           appendLabeledMatrix(body, `v${i + 1}`, vec, `v${i + 1}`, matricesContainer, (g.basisLatex || [])[i], tokenManager);
         });
       }
+      if (item.fundamental) {
+        appendLabeledMatrix(body, "基本行列 e^{At}", item.fundamental, "E", matricesContainer, item.fundamentalLatex, tokenManager);
+      }
       break;
     }
 
@@ -498,6 +501,9 @@ export function buildResultLatex(tokens, item, symbolNames) {
         (g.basis || []).forEach((_, i) => {
           lines.push(lab(`v_{${i + 1}}`, (g.basisLatex || [])[i]));
         });
+      }
+      if (item.fundamental) {
+        lines.push(lab("e^{At}", item.fundamentalLatex));
       }
       return lines.join("\n");
     }

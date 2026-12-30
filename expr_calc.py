@@ -868,7 +868,9 @@ class MatrixCalculator:
         return env
 
     def _dsolve(self, *args):
-        """dsolve(微分方程式, 初期条件, …)。"""
+        """dsolve(微分方程式, 初期条件, …)。正方行列 A なら x′ = Ax。"""
+        if args and self._is_plain_matrix(args[0]):
+            return self._dsolve_linear_system(*args)
         items = []
         for a in args:
             if _is_equation_matrix(a):
@@ -1010,6 +1012,88 @@ class MatrixCalculator:
             "solutions": [([e], 1) for e in exprs],
             "free": free,
             "general": None,
+        })
+
+    @staticmethod
+    def _is_plain_matrix(a):
+        """「=」も宣言した関数の微分も含まない行列か。"""
+        if not isinstance(a, MatrixBase) or _is_equation_matrix(a):
+            return False
+        for cell in a:
+            if isinstance(cell, _Equation):
+                return False
+            if isinstance(cell, Expr) and cell.atoms(AppliedUndef, sympy.Derivative):
+                return False
+        return True
+
+    def _dsolve_linear_system(self, *args):
+        """dsolve(A) / dsolve(A, x0): x′ = Ax を e^{At} で解く。"""
+        if len(args) > 2:
+            raise CalcInputError("引数の数が違います", code="ARGUMENT_COUNT")
+        A = args[0]
+        if A.rows != A.cols:
+            raise _non_square_error(A)
+        n = int(A.rows)
+        x0 = None
+        if len(args) == 2:
+            x0 = args[1]
+            if not isinstance(x0, MatrixBase) or int(x0.cols) != 1 or int(x0.rows) != n:
+                raise CalcInputError(
+                    "初期値は A と同じ行数の列ベクトルにしてください", code="DSOLVE_SHAPE"
+                )
+        not_expr = CalcInputError("この微分方程式の解は式で表せません", code="DSOLVE_NOT_EXPRESSIBLE")
+
+        # 固有値が根号で書けないときは式で表せない
+        try:
+            lam = Symbol("__lam")
+            charpoly = A.charpoly(lam)
+            found = sympy.roots(charpoly, lam)
+            if sum(found.values()) < n:
+                raise not_expr
+        except CalcInputError:
+            raise
+        except Exception:
+            raise not_expr
+
+        t = Symbol("t", real=True)
+        try:
+            E_t = (A * t).exp()
+        except Exception:
+            raise not_expr
+
+        def real_form(e):
+            e = sympy.expand_complex(e)
+            if e.has(sympy.re, sympy.im):
+                return e
+            s = simplify(e)
+            return e if s.has(I) else s
+
+        E_t = E_t.applyfunc(real_form)
+        if E_t.has(sympy.CRootOf) or E_t.has(sympy.Integral):
+            raise not_expr
+
+        xs = [Symbol(f"x{k + 1}") for k in range(n)]
+        rhs = A * Matrix(xs)
+        equations = [(Symbol(f"x{k + 1}′"), rhs[k]) for k in range(n)]
+        if x0 is None:
+            consts = [Symbol(f"C{k + 1}") for k in range(n)]
+            free = [c.name for c in consts]
+            status = "infinite"
+            vec = Matrix(consts)
+        else:
+            free = []
+            status = "unique"
+            vec = x0
+            equations += [(Symbol(f"x{k + 1}(0)"), x0[k]) for k in range(n)]
+        values = (E_t * vec).applyfunc(sympy.expand)
+        return StructuredResult("solutions", {
+            "equations": equations,
+            "unknowns": xs,
+            "status": status,
+            "solutions": [([values[k] for k in range(n)], 1)],
+            "free": free,
+            "general": None,
+            "fundamental": E_t,
         })
 
     def _scan_equals_commas(self):
@@ -1850,7 +1934,12 @@ class MatrixCalculator:
                 "basisLatex": [b[1] for b in basis],
             }
         doprint = self._latex_printer.doprint
+        extra = {}
+        if p.get("fundamental") is not None:
+            f_values, f_latex = self._matrix_parts(p["fundamental"])
+            extra = {"fundamental": f_values, "fundamentalLatex": f_latex}
         return {
+            **extra,
             "type": "solutions",
             "equations": [f"{self._plain_str(l)} = {self._plain_str(r)}" for l, r in p["equations"]],
             "equationsLatex": [f"{doprint(l)} = {doprint(r)}" for l, r in p["equations"]],
