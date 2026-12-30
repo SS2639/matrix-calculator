@@ -580,6 +580,7 @@ button:disabled {
 .operator-tab-panel[data-panel="vector"] .op-row:last-child .op-btn,
 .operator-tab-panel[data-panel="elementary"] .op-btn,
 .operator-tab-panel[data-panel="matrix"] .op-btn,
+.operator-tab-panel[data-panel="equation"] .op-btn,
 .operator-tab-panel[data-panel="hyperbolic"] .op-btn {
   width: auto;
   min-width: 60px;
